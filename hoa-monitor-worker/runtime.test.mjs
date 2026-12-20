@@ -43,6 +43,8 @@ test('Calabrese failed balance email retries the same event',async()=>{
 });
 
 test('payment verification changes and recovery notify once, with failed change email retried',async()=>{
+ // Isolate settlement transitions from the separate 30-day upcoming tax reminder.
+ const now=new Date('2026-11-10T17:00:00Z');
  const priorFetch=globalThis.fetch;const kv=store(),env={HOA_MONITOR_KV:kv,NOTIFICATIONS_ENABLED:'true',BREVO_API_KEY:'test',EMAIL_FROM:'sender@example.test'};const messages=[];
  const paid={kind:'tax',propertyId:'navajo-az-10',provider:'Navajo County',sourceUrl:'https://apps.navajocountyaz.gov/NavajoWebPayments/PropertyInformation',observedAt:now.toISOString(),zone:'America/Phoenix',taxYear:'2026',amountDue:100.05,annualAssessment:100.05,balanceDue:0,dueDate:'2026-12-31',payments:[],countySettlement:{method:'county_ledger_and_receipts',postedTotal:100.05,receiptTotal:100.05,taxDetailTotal:100.05,currentYearBalance:0,interestAndFees:0,latestReceiptOn:'2026-10-01'}};
  const unverified={...paid,balanceDue:100.05,countySettlement:undefined};
@@ -97,4 +99,20 @@ test('each HOA sends a daily status and suppresses duplicate checks that day',as
    }
   }
  }finally{globalThis.fetch=original;}
+});
+
+test('Oxford updates a same-day notice when Paylease posts and suppresses repeat readings',async()=>{
+ const at=new Date('2026-12-20T17:00:00Z');
+ const input={...snapshot,zone:'America/Denver',observedAt:at.toISOString(),amountDue:635.03,dueDate:'2026-12-01',balanceDue:null};
+ const env={HOA_MONITOR_KV:store(),NOTIFICATIONS_ENABLED:'true',BREVO_API_KEY:'test',EMAIL_FROM:'sender@example.test'};
+ const messages=[],prior=globalThis.fetch;
+ try{
+  globalThis.fetch=async(_,o)=>{messages.push(JSON.parse(o.body));return new Response('{}',{status:201});};
+  await processSnapshot(env,input,at);
+  const posted={...input,payleaseCredits:[{postedOn:'2026-12-14',amount:670}]};
+  assert.equal((await processSnapshot(env,posted,at)).delivery,'sent');
+  assert.match(messages[1].subject,/670\.00 payment posted/);
+  assert.doesNotMatch(messages[1].subject,/Review requested/);
+  assert.equal((await processSnapshot(env,posted,at)).delivery,'suppressed');
+ }finally{globalThis.fetch=prior;}
 });
