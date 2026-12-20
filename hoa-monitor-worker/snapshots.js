@@ -126,9 +126,22 @@ export function evaluateSnapshot(snapshot,now=new Date()) {
  const upcoming=snapshot.provider==='LCM' && snapshot.dueDate>result.asOfDate &&
   result.status!=='stale' && result.status!=='payment_failed' && snapshot.balanceDue>0 &&
   snapshot.balanceDue<=snapshot.amountDue;
- const unresolved=!upcoming&&!result.paymentConfirmed&&!coveredBalance&&!ledgerCovered;
+ // A posted credit can be compared to the charge without inferring allocation or account balance.
+ const posting = snapshot.propertyId==='aurora-oxford-co' && snapshot.provider==='LCM' &&
+  currentAssessment && snapshot.balanceDue===null && snapshot.amountDue>0 &&
+  result.status!=='stale' && !result.paymentConfirmed && !snapshot.payments.length &&
+  (!snapshot.sourceUpdatedAt || now-Date.parse(snapshot.sourceUpdatedAt)<=48*3600000) &&
+  snapshot.payleaseCredits?.length===1 && snapshot.payleaseCredits[0];
+ const postedEnough = posting && posting.postedOn>=snapshot.dueDate && posting.postedOn<=result.asOfDate &&
+  Math.round(posting.amount*100)>=Math.round(snapshot.amountDue*100);
+ const unresolved=!postedEnough&&!upcoming&&!result.paymentConfirmed&&!coveredBalance&&!ledgerCovered;
  const priority=unresolved&&day>=HOA_POLICY.verifyByDay?'important':'routine';
- if(upcoming){
+ if(postedEnough){
+  result.status='payment_unverified';
+  result.alertType='payment_posted';
+  result.postedExcessCents=Math.round(posting.amount*100)-Math.round(snapshot.amountDue*100);
+  result.requiresAttention=false;
+ }else if(upcoming){
   result.status='upcoming_assessment';
   result.alertType='upcoming_assessment';
  }else if(ledgerCovered&&!result.paymentConfirmed){

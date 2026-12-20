@@ -18,11 +18,19 @@ export function hoaEmail(snapshot, result, progressText) {
     else balance = money.format(amount) + ' balance due';
   }
   const month = new Intl.DateTimeFormat('en-US', {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(result.asOfDate+'T12:00:00Z'));
+  const posted = result.alertType==='payment_posted';
+  if (posted) balance = money.format(snapshot.payleaseCredits[0].amount)+' payment posted';
   const heading = property + ' | ' + balance;
   const details = [];
   if (stale) details.push('The last portal reading is out of date.');
   if (result.status === 'payment_failed') details.push('The ledger reports a payment problem. Review the transaction in the portal.');
   else if (result.paymentConfirmed) details.push('The ledger confirms payment of the monthly assessment.');
+  else if (posted) {
+    details.push(result.postedExcessCents
+      ? 'The payment exceeds the monthly assessment by '+money.format(result.postedExcessCents/100)+'.'
+      : 'The payment matches the monthly assessment amount.');
+    details.push('LCM did not report the current account balance or how it applied the payment.');
+  }
   else if (result.requiresHumanReview && result.monitoringMode !== 'balance_only' && !stale)
     details.push('The monitor could not match a payment to this month’s assessment.');
   if (!stale && snapshot.dueDate && snapshot.provider==='LCM')
