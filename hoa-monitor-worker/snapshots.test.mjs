@@ -123,3 +123,29 @@ test('Oxford current posted credit and zero balance resolve the balance alert',(
  }
  assert.equal(evaluateSnapshot(s,new Date('2026-11-21T08:00:00Z')).status,'stale');
 });
+
+test('Oxford compares posted Paylease amounts without inventing a balance or allocation',async()=>{
+ const {hoaEmail}=await import('./hoa-email.js');
+ const {lcmSnapshot}=await import('../monitoring/hoa-ledger.js');
+ const at=new Date('2026-12-20T17:00:00Z');
+ const input=lcmSnapshot([['12/01/2026','Monthly Assessment','635.03',''],['12/14/2026','Paylease 123','','670.00']],at);
+ const s=validateSnapshot(input,[],at);
+ const r=evaluateSnapshot(s,at);
+ assert.equal(r.paymentConfirmed,false);
+ assert.equal(r.requiresHumanReview,false);
+ assert.equal(r.postedExcessCents,3497);
+ assert.equal(s.balanceDue,null);
+ const email=hoaEmail(s,r);
+ assert.match(email.subject,/Oxford Place .*670\.00 payment posted/);
+ for(const body of [email.text,email.html]){
+  assert.match(body,/exceeds the monthly assessment by \$34\.97/);
+  assert.match(body,/2026-12-14/);
+  assert.doesNotMatch(body,/could not match|\$0\.00 due|account credit/);
+ }
+ const credit=s.payleaseCredits[0];
+ for(const change of [{balanceDue:25},{balanceDue:0},{payleaseCredits:[{...credit,amount:635.02}]},
+  {payleaseCredits:[credit,credit]},{payments:[{dueDate:s.dueDate,status:'returned',amount:670,evidence:'hoa_account_ledger'}]},
+  {observedAt:'2026-12-15T17:00:00Z'},{dueDate:'2026-11-01'}]){
+   assert.notEqual(evaluateSnapshot({...s,...change},at).alertType,'payment_posted');
+ }
+});
