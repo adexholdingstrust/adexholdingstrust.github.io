@@ -17,6 +17,36 @@ export async function acquisitionRequest(req,store){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const valid=d=>d===null||(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&d<=today&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);
   const seller=base[id]?.payer==='seller';
+  if(input.action!==undefined){
+   const current=await read(id);
+   const history=current.extras||[];
+   if(!['extra','reverse'].includes(input.action))return reply({},400);
+   if(current.revision!==revision)return reply({error:'This loan changed. Reload before continuing.'},409);
+   if(current.paidOn||!current.asOf||!Number.isFinite(current.principal))return reply({error:'An active loan and dated balance are required.'},422);
+   const stamp=new Date().toISOString();
+   const changes={revision:crypto.randomUUID(),updatedAt:stamp};
+   if(input.action==='extra'){
+    const {amount,date}=input;
+    const cents=Math.round(amount*100),before=Math.round(current.principal*100);
+    if(!Number.isFinite(amount)||!Number.isSafeInteger(cents)||cents<1||cents>before||Math.abs(cents-amount*100)>0.0001||!date||!valid(date)||date<current.asOf)
+     return reply({error:'Use a positive amount within the remaining balance and a date from the last balance through today.'},422);
+    if(history.some(e=>!e.reversedAt&&e.date===date&&e.cents===cents)&&input.confirmDuplicate!==true)
+     return reply({error:'A matching payment already exists.',duplicate:true},409);
+    changes.principal=(before-cents)/100;
+    changes.asOf=date;
+    changes.extras=[...history,{id:changes.revision,date,cents,before,previousDate:current.asOf,recordedAt:stamp}];
+   }else{
+    const last=history.findLast(e=>!e.reversedAt);
+    if(!last||last.id!==input.entry||current.asOf!==last.date||Math.round(current.principal*100)!==last.before-last.cents)
+     return reply({error:'Only the latest payment can be reversed before a new balance is entered.'},409);
+    changes.principal=last.before/100;
+    changes.asOf=last.previousDate;
+    changes.extras=history.map(e=>e===last?{...e,reversedAt:stamp}:e);
+   }
+   const saved={...current,...changes};
+   await store.put(key(id),JSON.stringify(saved));
+   return reply(saved);
+  }
   if(![paidOn,deedOn,taxOn].every(valid)||seller&&taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);
   const current=await read(id);
   if(current.revision!==revision)return reply({error:'Record changed. Reload before saving.'},409);
@@ -24,7 +54,7 @@ export async function acquisitionRequest(req,store){
   for(const field of ['principal','monthly','fee','apr','asOf','target'])loan[field]=Object.hasOwn(input,field)?input[field]:current[field]??null;
   const amount=x=>x===null||Number.isFinite(x)&&x>=0&&x<=1e12&&Math.abs(x*100-Math.round(x*100))<0.001;
   if(![loan.principal,loan.monthly,loan.fee].every(amount)||loan.apr!==null&&(!Number.isFinite(loan.apr)||loan.apr<0||loan.apr>100)||!valid(loan.asOf)||loan.principal!==null&&!loan.asOf||loan.target!==null&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(loan.target))return reply({error:'Invalid loan terms'},422);
-  const data={...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const data={extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply({...current,...data});
  }catch{return reply({error:'Acquisition storage unavailable'},503)}

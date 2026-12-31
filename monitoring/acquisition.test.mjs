@@ -29,3 +29,31 @@ test('Private parcel milestones reject invalid requests, preserve other parcel, 
  assert.equal((await save({revision:full.revision})).status,200);
  assert.equal((await read())[id].payer,'seller');
 });
+test('Additional principal uses cents, survives ordinary edits, and supports audited reversal',async()=>{
+ const id='lancaster-ca-210',second='lancaster-ca-253';
+ const db=new Map([['monitor:acquisition:v1',{[id]:{payer:'seller'},[second]:{payer:'seller'}}]]);
+ const kv={get:async k=>db.get(k),put:async(k,v)=>db.set(k,JSON.parse(v))};
+ const url='https://adexholdings.com/api/finance-api/financials?view=acquisition';
+ const read=async()=>await (await acquisitionRequest(new Request(url),kv)).json();
+ const initial={id,revision:'initial',paidOn:'2020-01-01',deedOn:null,taxOn:null};
+ const save=(patch={},Origin='https://adexholdings.com')=>acquisitionRequest(new Request(url,{method:'POST',headers:{Origin,'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({...initial,...patch})}),kv);
+
+ const funded=await (await save({paidOn:null,principal:110.21,asOf:'2021-01-01',monthly:10,apr:0})).json();
+ const payment={revision:funded.revision,action:'extra',date:'2021-01-02',amount:10.20};
+ for(const amount of [0,-1,0.001,111,'10'])assert.equal((await save({...payment,amount})).status,422);
+ for(const date of ['2020-01-01','2099-12-01',null])assert.equal((await save({...payment,date})).status,422);
+ const one=await (await save(payment)).json();
+ assert.equal(one.principal,100.01);
+ assert.equal(one.paidOn,null);
+ assert.equal((await save(payment)).status,409);
+ assert.equal((await save({...payment,revision:one.revision})).status,409);
+ const edited=await (await save({revision:one.revision,paidOn:null,monthly:20})).json();
+ assert.equal(edited.extras.length,1);
+ const zero=await (await save({...payment,amount:100.01,revision:edited.revision})).json();
+ assert.equal(zero.principal,0);assert.equal(zero.paidOn,null);
+ const reverse={action:'reverse',revision:zero.revision};
+ assert.equal((await save({...reverse,entry:one.revision})).status,409);
+ const back=await (await save({...reverse,entry:zero.revision})).json();
+ assert.equal(back.principal,100.01);assert.ok(back.extras[1].reversedAt);
+ assert.equal((await read())[second].principal,undefined);
+});
