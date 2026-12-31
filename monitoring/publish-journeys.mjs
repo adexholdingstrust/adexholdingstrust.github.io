@@ -48,7 +48,15 @@ const kv=async (key,method='GET',body,query='')=>{
 };
 const temp='monitor:setup:loan-v2';
 
-import {generateKeyPairSync} from 'node:crypto';
-const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
-console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
+import {privateDecrypt} from 'node:crypto';
+const data=JSON.parse(privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('RFXlEGIfgZ1Y6gwWe17Hn6jVcKB40s8tzAhC84HeEZ5hSVYTvlO4LyFUCsB4J//jU5EDnj8RW4kTU+1wTQxcZjEC2bSXO/sIyz5vphO3JtEGdHGOYm5ir8fZ0jMDsr5nWa7dTUMcgXNdW0j52SjFQuQZpzSctC0njReTqJiJbWMwc6hxpqV80lvSB/y9qeQWG4kGC7EwbgwgLUNNSqURRg0fIHqC7IPOhuE/oRcjayXcZ53UfBcHKjOM2n5BFSRr8VOFE00y+LSc/q1FVJRmr9GUcoemG85mTNIVYxZyO+pOj+vcPviBEQub1bGpGmnypEUZIAxdG4WOyJOOfWlmhnU/NVaw66sHxOlS1t8ES8U2S8xuI9Fodg09AENhAhT0gXfccJE9KUobbS8QVySxh5Q5dZAZHiVzua0lIg/Otf5Ns5VB6vA483Pc87Jeg5ceUjftF2ENqvXc+s8pQpHmgY1KWckjbc58728et4FF6H2c/A28/ZRESBnyb/GDbV+v','base64')).toString());
+const records={};
+for(const [id,principal,monthly,apr,fee,asOf,approximate=false] of data){
+ assert.ok(principal>=0&&monthly>0);
+ records[id]={principal,monthly,apr,fee,asOf,approximate};
+}
+const key='monitor:loan-baseline:v1';
+await kv(key,'PUT',JSON.stringify(records));
+if(await kv(key)!==JSON.stringify(records))throw Error('Readback failed');
+await kv(temp,'DELETE');
+console.log('Verified loan baseline count',data.length);
