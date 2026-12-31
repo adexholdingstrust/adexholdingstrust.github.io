@@ -166,12 +166,12 @@ function renderAcquisitions(only){
   const target=payoffMonth(plan);
   const displayDate=m=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
   add('div','Remaining balance'+(plan.asOf&&!plan.paidOn?' · '+plan.asOf:''),'margin-top:16px;font-size:12px;opacity:.8');
-  add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate&&!plan.updatedAt?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
+  add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
   const metric=(label,value)=>{const r=add('div','','display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;padding:6px 0');const b=document.createElement('b');b.textContent=value;r.append(label,b)};
   metric('Monthly payment',monthly==null?'Not entered':format(monthly));
-  metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):'Needs terms');
+  metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):plan.principal===0?'Confirm payoff':'Needs terms');
   const computed=payoffMonth({...plan,target:null});
-  if(plan.target&&computed&&computed!==plan.target&&!plan.paidOn)metric('At scheduled payment',displayDate(computed));
+  if(plan.target&&!plan.paidOn)metric('Estimated payoff',plan.principal===0?'Confirm payoff':computed?displayDate(computed):'Needs terms');
   if(plan.paidOn)add('small','Paid off '+plan.paidOn);
   metric('Deed',plan.deedOn||'Unconfirmed');
   metric('Tax responsibility',plan.taxOn?'Owner · '+plan.taxOn:acquisitionIds.includes(id)?'Seller':'Confirm status');
@@ -190,6 +190,77 @@ function renderAcquisitions(only){
    input.oninput=()=>dirty();l.append(label,input);edit.append(l);terms[key]={input,label,type};
   }
   const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent='Exclude taxes and insurance. Enter 0 for interest-free loans. Leave the payoff override blank to calculate from the next month.';edit.append(hint);
+  const extras=plan.extras||[],active=extras.filter(e=>!e.reversedAt);
+  if(active.length)metric('Extra principal recorded',format(active.reduce((sum,e)=>sum+e.cents,0)/100));
+  const box=add('details','','margin-top:12px;border-top:1px solid #8093a544');
+  box.className='principal-history';
+  const within=(tag,text,style='')=>{const node=add(tag,text,style);box.append(node);return node};
+  const canPay=!plan.paidOn&&plan.principal>0&&plan.asOf;
+  within('summary',canPay?'Record extra principal'+(extras.length?' · History':''):'Principal payments','cursor:pointer;padding:12px 0;font-weight:700');
+  const note=within('p','','font-size:13px;line-height:1.5;margin:4px 0 10px');
+  note.textContent=canPay?'Record only extra principal already paid and not included in this balance. No money is sent.':plan.paidOn?'Payoff confirmed.':plan.principal===0?'Zero balance. Confirm payoff in the milestones below.':'Enter a balance and statement date under Edit loan and milestones first.';
+  const feedback=within('div','','font-size:14px;line-height:1.5');
+  feedback.setAttribute('role','status');
+  let busy=false;
+  const persist=async(data)=>{
+   if(busy)return;
+   if(!save.disabled){feedback.textContent='Save your loan edits first.';return}
+   busy=true;box.setAttribute('aria-busy','true');
+   try{
+    const r=await fetch(milestoneUrl,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({...data,id,revision:plan.revision})});
+    const saved=await r.json();
+    if(!r.ok){
+     if(saved.duplicate&&!data.confirmDuplicate&&confirm('The same date and amount are already recorded. Confirm a second, separate payment?')){
+      busy=false;return await persist({...data,confirmDuplicate:true});
+     }
+     feedback.textContent=saved.error||'Unable to save. Reload and verify the balance.';return;
+    }
+    if(!saved.revision||!saved.extras)throw Error();
+    plans[id]=saved;
+    renderAcquisitions(id);
+    const updated=root.querySelector('[data-loan="'+id+'"] .principal-history');
+    updated.open=true;
+    updated.querySelector('[role=status]').textContent=data.action==='extra'?'Payment recorded.':'Payment reversed.';
+   }catch{feedback.textContent='Save not confirmed. Reload and check history before retrying.'}
+   finally{busy=false;box.removeAttribute('aria-busy')}
+  };
+  if(canPay){
+   const field=(label,type)=>{
+    const l=within('label',label,'display:block;font-size:13px;margin:8px 0');
+    const x=document.createElement('input');x.type=type;x.required=true;
+    x.style.cssText='display:block;margin:4px 0;padding:9px;width:100%;box-sizing:border-box;color:inherit;background:transparent;border-radius:8px;border:1px solid #8093a588';
+    l.append(x);return x;
+   };
+   const amount=field('Additional principal ('+currency+')','number'),date=field('Payment date','date');
+   amount.min='0.01';amount.step='0.01';amount.max=String(plan.principal);
+   date.min=plan.asOf;date.max=today;date.value=today;
+   const preview=within('p','','font-size:14px;line-height:1.6;font-weight:600');preview.setAttribute('aria-live','polite');
+   const show=()=>{
+    preview.textContent='';
+    if(!amount.checkValidity()||!date.checkValidity())return;
+    const remaining=(Math.round(plan.principal*100)-Math.round(amount.valueAsNumber*100))/100;
+    const estimate=payoffMonth({...plan,target:null,principal:remaining,asOf:date.value});
+    preview.textContent='New balance '+format(remaining)+' · '+(remaining===0?'Confirm payoff separately':estimate?'Estimated payoff '+displayDate(estimate):'Enter monthly payment and APR to estimate payoff');
+   };
+   amount.oninput=date.oninput=show;
+   const record=within('button','Record payment','padding:10px 14px;border:0;background:#176655;color:white;border-radius:8px;cursor:pointer');
+   record.type='button';
+   record.onclick=()=>{
+    if(!amount.reportValidity()||!date.reportValidity()||busy)return;
+    show();
+    if(confirm(title+'\\nRecord '+format(amount.valueAsNumber)+' extra principal on '+date.value+'?\\n'+preview.textContent))persist({action:'extra',amount:amount.valueAsNumber,date:date.value});
+   };
+  }
+  if(extras.length){
+   within('h4','Payment history','margin:14px 0 6px');
+   for(const e of [...extras].reverse()){
+    const row=within('div',e.date+' · '+format(e.cents/100)+(e.reversedAt?' · Reversed':' · Balance '+format((e.before-e.cents)/100)),'font-size:13px;padding:8px 0;border-top:1px solid #8093a544');
+    if(!plan.paidOn&&active.at(-1)===e&&e.date===plan.asOf&&Math.round(plan.principal*100)===e.before-e.cents){
+     const undo=document.createElement('button');undo.type='button';undo.textContent='Reverse latest entry';undo.style.cssText='display:block;margin-top:6px;cursor:pointer';
+     undo.onclick=()=>{if(!busy&&confirm(title+' · Reverse this entry and restore '+format(e.before/100)+'?'))persist({action:'reverse',entry:e.id})};row.append(undo);
+    }
+   }
+  }
   const fields=[['paidOn','Paid off'],['deedOn','Deed recorded'],['taxOn','I pay property taxes']];
   const controls={};
   for(const [name,label] of fields){
@@ -210,6 +281,7 @@ function renderAcquisitions(only){
   edit.append(msg,save);save.type='button';save.disabled=true;
   const dirty=()=>{save.disabled=false;msg.textContent='Changes have not been saved.'};
   save.onclick=async()=>{
+   if(busy)return;
    const data={id,revision:plan.revision},changes=[];
    for(const [k,{input,label,type}] of Object.entries(terms)){
     if(!input.checkValidity()){msg.textContent='Check '+label;return}
@@ -225,7 +297,7 @@ function renderAcquisitions(only){
    if(!changes.length){msg.textContent='No changes.';return}
    if(acquisitionIds.includes(id)&&data.taxOn&&(!data.paidOn||data.taxOn<data.paidOn)){msg.textContent='Confirm payoff on or before the tax transfer date.';return}
    if(!confirm(title+'\n\n'+changes.join('\n')+'\n\nSave these changes to the dashboard and reminders?'))return;
-   save.disabled=true;msg.textContent='Saving…';
+   busy=true;save.disabled=true;msg.textContent='Saving…';
    try{
     const r=await fetch(milestoneUrl,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify(data)});
     if(!r.ok)throw Error(r.status===409?'Reload to see a newer version.':'Save could not be confirmed. Reload and check the status.');
@@ -234,10 +306,10 @@ function renderAcquisitions(only){
     plans[id]=saved;
     renderAcquisitions(id);
     const updated=root.querySelector('[data-loan="'+id+'"]');
-    updated.querySelector('details').open=true;
-    updated.querySelector('[role=status]').textContent='Saved. Monitoring may take a minute to update.';
+    updated.querySelector('details:not(.principal-history)').open=true;
+    updated.querySelector('details:not(.principal-history) [role=status]').textContent='Saved. Monitoring may take a minute to update.';
     renderTable();renderHOATable();
-   }catch(e){msg.textContent=e.message;save.disabled=false;}
+   }catch(e){busy=false;msg.textContent=e.message;save.disabled=false;}
   };
  }
  filter();
