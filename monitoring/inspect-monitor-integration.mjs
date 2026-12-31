@@ -15,6 +15,14 @@ console.log(JSON.stringify({zoneAccess:matching.map(z=>({id:z.id,name:z.name})),
 if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers/routes`);console.log(JSON.stringify({routes:Array.isArray(routes)?routes.map(r=>({pattern:r.pattern,script:r.script})):{httpStatus:routes.httpStatus||null}}));}
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
-if(production.ok){const source=await production.text();const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
+if(production.ok){const source=await production.text();const code=await new Response(source,{headers:{'content-type':production.headers.get('content-type')}}).formData().then(f=>f.get('worker.js')).then(v=>typeof v==='string'?v:v.text());
+const sched=await get('/accounts/'+account+'/workers/scripts/adex-trust-security/schedules');
+const db=await get('/accounts/'+account+'/d1/database');
+const at=code.lastIndexOf('/admin/events');
+const shape=s=>s.replace(/[^a-zA-Z0-9_.]/g,' ').trim().split(/\s+/).filter(s=>s.length<28).join(' ');
+console.log('Visitor schema',JSON.stringify({sched:sched?.schedules?.map(x=>x.cron)||sched.httpStatus||Object.keys(sched),db:db.httpStatus||Array.isArray(db),scheduled:code.match(/.{0,16}scheduled\([\w, ]*\)/g),fetch:code.match(/async fetch\([\w, ]*\)/g),exports:code.match(/export default [\w{]*/g),hash:(await import('node:crypto')).createHash('sha256').update(code).digest('hex')}));
+console.log('Admin contract',shape(code.slice(at-310,at+390)));
+console.log('Mailer contract',shape(code.slice(code.indexOf('function sendEmailAlert('),code.indexOf('function sendEmailAlert(')+950)).replace(/\b\w{25,}/g,''));
+const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
