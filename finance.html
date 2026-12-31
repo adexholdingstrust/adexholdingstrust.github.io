@@ -443,17 +443,17 @@ tr {
 }
 
 </style>
-</head>
+<link rel="stylesheet" href="/assets/workspace.css?v=1"></head>
 
 <body data-page="finance">
-<div class="wrap">
+<div class="wrap"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html" aria-current="page">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
  <!-- PRINT HEADER (PDF ONLY) -->
 <div class="pdfHeader">
   <img src="https://adexholdings.com/assets/logo.png"
      alt="Adex Holdings Trust Logo" />
   <div>
     <div class="pdfTitle">Adex Holdings Trust</div>
-    <div class="pdfSub">Finance Overview</div>
+    <div class="pdfSub">Finance overview</div>
   </div>
 </div>
 
@@ -462,16 +462,16 @@ tr {
   <img src="https://adexholdings.com/assets/logo.png">
   <div>
     <div class="title">ADEX HOLDINGS TRUST</div>
-    <div class="sub">Finance Overview</div>
+    <div class="sub">Finance overview</div>
   </div>
 </div>
 
 <!-- VIEW OPTIONS -->
 <div class="card">
-  <div class="cardHead">View Options</div>
+  <div class="cardHead">Portfolio filters</div>
   <div class="cardBody controls">
     <div>
-      <label style="font-size:12px;opacity:.6">Cash Reserves (Stress Testing)</label>
+      <label style="font-size:12px;opacity:.6">Cash reserves for stress test</label>
       <input id="reserveInput" type="number" value="5000" onchange="renderTable()">
     </div>
 
@@ -584,9 +584,9 @@ tr {
   Page <span class="pageNumber"></span> • Confidential • Adex Holdings Trust
 </footer>
 
-<script src="/assets/financials.js"></script>
+<script src="/assets/financials.js?v=private1"></script>
 <script src="/finance-live.js"></script>
-<script src="/finance.js"></script>
+<script src="/finance.js?v=private1"></script>
 
 </body>
 </html>

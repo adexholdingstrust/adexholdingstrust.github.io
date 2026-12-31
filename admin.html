@@ -171,7 +171,7 @@
 }
   </style>
 <link rel="stylesheet" href="assets/visits.css?v=2">
-</head>
+<link rel="stylesheet" href="/assets/workspace.css?v=1"><link rel="stylesheet" href="/assets/vault.css"><script defer src="/assets/vault.js"></script></head>
 
 <body class="admin">
 
@@ -183,7 +183,7 @@
   </div>
   <nav class="sideNav">
     <a href="#kpiDashboard" class="active">Overview</a>
-    <a href="#visits">Visitor journeys</a>
+    <a href="#investorAccess">Investor access</a><a href="#visits">Visitor journeys</a>
     <a href="#sessionInsights" class="active">Legacy session estimates</a>
     <a href="#dwell" class="active">Per-Property Dwell Time</a>
     <a href="#funnels" class="active">Conversion Funnels</a>
@@ -201,7 +201,7 @@
   </nav>
 </aside>
 <!-- MAIN -->
-<div class="container withSidebar">
+<div class="container withSidebar"><nav class="workNav" aria-label="Operations"><a href="/admin.html" aria-current="page">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
   
   <!-- TOP BAR -->
   <div class="nav">
@@ -298,6 +298,29 @@
 <div class="card" id="events">
 </div> <!-- END EVENTS CARD -->
 <!-- SESSION INSIGHTS -->
+<section id="investorAccess" class="vault">
+<small>Private workspace</small><h2>Investor access</h2>
+<p>Approve an email address and choose the exact items to share. Your finance pages stay separate. Saving access ends existing investor sessions.</p>
+<div class="vaBar"><a href="/investor-portal.html" target="_blank" rel="noopener">Open investor portal ↗</a><button id="vaReload" type="button">Refresh access</button></div>
+<p role="status" id="vaMsg">Checking administrator access…</p>
+<div id="vaContent" hidden>
+<div class="vaCols">
+<form id="vaAccess">
+<h3>People & permissions</h3>
+<label>Manage investor<select id="vaWho"></select></label>
+<label>Investor email<input type="email" id="vaEmail" required maxlength="254" autocomplete="off"></label>
+<label>Access ends at midnight UTC after<input type="date" id="vaDate" required></label>
+<fieldset><legend>Items visible to this investor</legend><div id="vaChoices"></div></fieldset>
+<div class="vaBar"><button id="vaSave">Approve access</button><button type="button" class="danger" id="vaRevoke">Revoke access</button></div>
+<p>Share the portal link yourself. No invitation is sent when you save. The investor requests a one-time code at sign-in.</p>
+</form>
+<div><form id="vaAdd"><h3>Private library</h3>
+<label>Item type<select id="vaType"><option value="text">Financial information</option><option value="file">PDF document</option></select></label>
+<label>Title and reporting period<input required maxlength="120" id="vaTitle" placeholder="Example · Q4 operating income"></label>
+<label id="vaTextLabel">Information to share<textarea id="vaText" rows="4" maxlength="3000" placeholder="Include the property, amount, currency and period." required></textarea></label>
+<label id="vaFileLabel" hidden>PDF only · up to 5 MB<input type="file" accept="application/pdf" id="vaFile"></label>
+<button>Add privately</button></form><div id="vaItems"></div></div>
+</div><details><summary>Recent access and document activity</summary><div id="vaLog"></div></details></div></section>
 <div class="card" id="visits">
   <div class="kicker">Adex Holdings Trust · Private analytics</div>
   <div class="jr-top"><h2 class="h1">Visitor journeys</h2><select id="jrDays" aria-label="Reporting period"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select><button type="button" class="btn" id="jrRefresh">Refresh</button></div>

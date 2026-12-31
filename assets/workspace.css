@@ -1,0 +1,62 @@
+@media screen{
+:root:not([data-theme=dark]){
+ color-scheme:light;--bg:#f7f6f1;--surface:#fff;--text:#142e40;--txt:#142e40;--muted:#496171;--accent:#805818;--gold:#815915;--card:#fff;--card2:#f8fafb;--border:#d6dfe1;--line:#d6dfe1;--line2:#b8c5ca;--btn:#eef3f5;--ok:#106344;--warn:#865513;--bad:#ab3333;--shadow:0 4px 16px #18354509;--shadow2:none
+}
+:root:not([data-theme=dark]) body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body *{box-sizing:border-box}
+.workNav{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 auto 20px;padding:9px 12px;background:#123043;color:white;border-radius:12px;border-bottom:3px solid #cda864}
+.workNav a,.workNav a:visited{color:#fff!important;text-decoration:none;padding:9px 12px;font:600 14px/1.35 system-ui;border-radius:6px}
+.workNav a:hover,.workNav a[aria-current]{background:#f3d699;color:#123043!important}
+.workNav a:last-child{margin-left:auto}
+body .wrap,body .container:not(.withSidebar){width:min(100%,1480px);max-width:1480px;margin:auto;padding:24px clamp(14px,3vw,48px) 90px}
+body[data-page=financials] .container{max-width:1050px}
+body .nav,body .top,.admin .nav{display:flex;flex-wrap:wrap;gap:18px;align-items:center;position:static;background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 20px;box-shadow:none;color:var(--text)}
+body .top .title,body .brand .title,body .top h1,body .card .h1,body .card h2,body .vault h2,body .panel h2,body main h1{font:normal clamp(23px,2.2vw,33px)/1.18 Georgia,serif;letter-spacing:-.02em;color:var(--text);margin:4px 0 12px}
+body .top .sub,body .brand .subtitle,body .small,body .hint,body .muted,body .meta,body .control label,body .card label{font-size:14px;color:var(--muted);opacity:1}
+body .brand img,body .top img{max-width:60px;height:auto;border-radius:6px}
+body .card,body .panel,body .metric,body .vault,#visits,body .kpiCard{background:var(--card,var(--surface));border:1px solid var(--line,var(--border));border-radius:14px;box-shadow:var(--shadow);min-width:0;color:var(--text);overflow-x:auto}
+body .cardHead{background:#f1f5f5;border-bottom:1px solid var(--line);color:var(--text);flex-wrap:wrap;gap:10px}
+body .cardHead h2{font:600 17px system-ui;margin:0}
+body .cardBody,body .panel,.table{min-width:0;overflow-x:auto}
+body :is(.kpi,.notice,.pill,.chip,.control,.kpiCard){background:#f4f7f7;border-color:var(--line);color:var(--text)}
+body .kpiValue,body .kpi label,body .kpiTitle,body .kicker,body .card .sectionTitle{color:#75521b}
+body table{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}
+body table th{background:var(--card2,var(--surface));color:var(--text);font-weight:650}
+body table td,body table th{padding:12px 14px;border-color:var(--line,var(--border))}
+body table tr:hover td{background:#b4965412}
+body .card a:not(.btn){color:#775012;text-decoration:underline;text-underline-offset:3px}
+body :is(input,select,textarea,option):not([type=checkbox],[type=radio]),#visits :is(input,select){border:1px solid #b7c6ce;color:#132f43;background:white;border-radius:7px;padding:11px;max-width:100%;min-width:0;font:inherit;color-scheme:light}
+body :is(button,.btn,.primaryBtn):not(.mapboxgl-ctrl-icon),body .actions .btn{border:1px solid #153749;background:#153749;color:white;border-radius:7px;padding:10px 15px;font:600 14px/1.45 system-ui;cursor:pointer;text-decoration:none}
+body :is(button,.btn):hover{filter:brightness(1.15)}
+body button:disabled{opacity:.6;cursor:default}
+body :focus-visible{outline:3px solid #bc8a39;outline-offset:3px}
+body .actions,.controls{flex-wrap:wrap;min-width:0}
+body .adminSidebar{display:block;position:relative;inset:auto;transform:none;background:#102e40;min-width:230px;width:230px;color:white}
+body .sideNav a,body .sideNav a.active{padding:8px 12px;color:#f6f7fa;background:none}
+body .sideNav a:hover,body .sideNav a:focus-visible,body .sideNav a[href="#investorAccess"]{background:#ffffff14;color:#f0cd8b}
+body.admin .container.withSidebar{margin:0;min-width:0;max-width:none;flex:1;width:auto;scroll-padding-top:15px}
+body.admin .nav .badge{color:var(--text);background:#eff3f4;overflow-wrap:anywhere}
+#visits :is(section,article,button){background:#f7f9fa;border-color:var(--line);color:#183449}
+#visits :is(strong,.jr-line b){color:#80591a}
+#visits :is(p,small){color:var(--muted);font-size:14px}
+#visits button[aria-pressed=true],#visits button:hover{background:#fff5df;border-color:#c5a15c;filter:none}
+body[data-page=financials] .card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
+body[data-page=financials] :is(.h1,button,.groupLabel,.wide){grid-column:1/-1}
+body[data-page=financials] .groupLabel{margin:15px 0 0;padding-top:14px;border-top:1px solid var(--line);font:bold 16px system-ui}
+body[data-page=financials] .card label{margin:0;font-weight:600}
+body[data-page=financials] input,body[data-page=financials] select{width:100%;font-weight:400}
+body[data-page=financials] .card button{margin-top:18px}
+@media(max-width:980px){
+ html:has(body.admin),body.admin{height:auto;overflow:auto}
+ body.admin .adminSidebar{width:100%;height:auto;min-width:0;padding:6px}
+ body.admin .sideBrand{display:none}
+ body.admin .sideNav,.workNav{display:flex;flex-flow:row nowrap;overflow-x:auto;white-space:nowrap;padding:6px}
+ body.admin .container.withSidebar{height:auto;overflow:visible;max-width:100%;width:100%;padding:14px}
+ body .top .brand{flex-wrap:wrap;min-width:0}
+ body .grid{grid-template-columns:1fr}
+ body .grid>*{grid-column:1/-1;min-width:0}
+ body .controls,body .kpis,body[data-page=financials] .card{grid-template-columns:1fr}
+ body .cardBody{padding:14px}
+}
+}
+@media print{.workNav,#investorAccess{display:none!important}}

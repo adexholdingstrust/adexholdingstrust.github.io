@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Adex Holdings Trust — Report</title>
+  <title>Website performance</title>
 
   <!-- IMPORTANT: do NOT include Cloudflare beacon scripts with SRI here.
        Your browser (ETP) + SRI mismatch was causing noise. -->
@@ -226,10 +226,10 @@
       .controls{grid-template-columns: repeat(2, minmax(0,1fr));}
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/workspace.css?v=1"></head>
 
 <body>
-  <div class="wrap">
+  <div class="wrap"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html" aria-current="page">Reports</a><a href="/finance.html">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
     <div class="top">
       <div class="brand">
         <div class="logo" title="Adex Holdings Trust">
@@ -238,9 +238,9 @@
           <div class="fallback" id="logoFallback" style="display:none;">ADEX</div>
         </div>
         <div>
-          <h1>Adex Holdings Trust — Report</h1>
+          <h1>Website performance</h1>
           <div class="sub">
-            Trend arrows · Line + bar charts · Geo demand map · QoQ/YoY deltas · Funnel modeling · Executive summary
+            Compare traffic, property interest and inquiry activity across reporting periods.
           </div>
         </div>
       </div>
@@ -251,7 +251,7 @@
           <span><b>Status:</b> <span id="statusText">Idle</span></span>
         </div>
         <button class="ghost" id="refreshBtn" type="button">Refresh</button>
-        <button class="primary" id="execBtn" type="button">Generate Exec Summary</button>
+        <button class="primary" id="execBtn" type="button">Generate summary</button>
         <button class="ghost" id="authBtn" type="button" title="Open an authenticated endpoint in a new tab to complete Cloudflare Access login">Authenticate</button>
         <a class="btn" id="csvBtn" href="#" target="_blank" rel="noopener">Download CSV</a>
         <a class="btn" id="jsonBtn" href="#" target="_blank" rel="noopener">Download JSON</a>
@@ -274,7 +274,7 @@
       <!-- NEW: Segmentation / Controls (added, does not remove anything) -->
       <div class="card full">
         <div class="cardHead">
-          <h2>Controls & Segmentation</h2>
+          <h2>Report filters</h2>
           <div class="hint">Tune windows, limits, severity, and segment event modeling</div>
         </div>
         <div class="cardBody">

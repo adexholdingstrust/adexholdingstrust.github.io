@@ -107,11 +107,11 @@
       opacity: 0.92;
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/workspace.css?v=1"></head>
 
 <body data-page="financials">
 
-<div class="container">
+<div class="container"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html">Finance</a><a href="/financials.html" aria-current="page">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
 
   <!-- TOP BAR -->
   <div class="nav">
@@ -126,58 +126,58 @@
 
   <!-- FORM CARD -->
   <div class="card">
-    <div class="h1">Financial Details</div>
+    <div class="h1">Property financials</div>
 
     <!-- REQUIRED HIDDEN FIELD -->
     <input type="hidden" id="editId" />
 
-    <label>Property</label>
+    <div class="wide"><label for="propertySelect">Property</label>
     <select id="propertySelect">
   <!-- options injected by JS -->
-</select>
-    <label for="rent">Monthly Rent</label>
-    <input id="rent" type="number" step="0.01" />
+</select></div>
+    <h2 class="groupLabel">Income & recurring costs</h2><div><label for="rent">Monthly Rent</label>
+    <input id="rent" type="number" step="0.01" /></div>
 
-    <label for="mortgage">Mortgage</label>
-    <input id="mortgage" type="number" step="0.01" />
+    <div><label for="mortgage">Mortgage</label>
+    <input id="mortgage" type="number" step="0.01" /></div>
 
-    <label for="hoa">HOA</label>
-    <input id="hoa" type="number" step="0.01" />
+    <div><label for="hoa">HOA</label>
+    <input id="hoa" type="number" step="0.01" /></div>
 
-    <label for="hoaCompany">HOA Company Name</label>
-    <input id="hoaCompany" type="text" placeholder="e.g. ABC Property Management" />
+    <h2 class="groupLabel">Association contact</h2><div><label for="hoaCompany">HOA Company Name</label>
+    <input id="hoaCompany" type="text" placeholder="e.g. ABC Property Management" /></div>
 
-    <label for="hoaWebsite">HOA Website</label>
-    <input id="hoaWebsite" type="url" placeholder="https://www.examplehoa.com" />
+    <div><label for="hoaWebsite">HOA Website</label>
+    <input id="hoaWebsite" type="url" placeholder="https://www.examplehoa.com" /></div>
 
-    <label for="hoaPhone">HOA Phone Number</label>
-    <input id="hoaPhone" type="tel" placeholder="(555) 123-4567" />
+    <div><label for="hoaPhone">HOA Phone Number</label>
+    <input id="hoaPhone" type="tel" placeholder="(555) 123-4567" /></div>
 
-    <label for="hoaEmail">HOA Email Address</label>
-    <input id="hoaEmail" type="email" placeholder="support@examplehoa.com" />
+    <div><label for="hoaEmail">HOA Email Address</label>
+    <input id="hoaEmail" type="email" placeholder="support@examplehoa.com" /></div>
 
-    <label for="maintenance">Maintenance</label>
-    <input id="maintenance" type="number" step="0.01" />
+    <h2 class="groupLabel">Operating expenses</h2><div><label for="maintenance">Maintenance</label>
+    <input id="maintenance" type="number" step="0.01" /></div>
 
-    <label for="tax">Taxes</label>
-    <input id="tax" type="number" step="0.01" />
+    <div><label for="tax">Taxes</label>
+    <input id="tax" type="number" step="0.01" /></div>
 
-    <label for="rentStart">Lease Start</label>
-    <input id="rentStart" type="date" />
+    <h2 class="groupLabel">Lease & deposit</h2><div><label for="rentStart">Lease Start</label>
+    <input id="rentStart" type="date" /></div>
 
-    <label for="rentEnd">Lease End</label>
-    <input id="rentEnd" type="date" />
+    <div><label for="rentEnd">Lease End</label>
+    <input id="rentEnd" type="date" /></div>
 
-    <label for="deposit">Security/Down Payment</label>
-    <input id="deposit" type="number" step="0.01" />
+    <div><label for="deposit">Security/Down Payment</label>
+    <input id="deposit" type="number" step="0.01" /></div>
 
-   <button type="button" onclick="saveFinancials()">Save Financials</button>
+   <button type="button" onclick="saveFinancials()">Save financials</button>
   </div>
 </div>
 
 <!-- DATA + LOGIC -->
-<script src="/assets/financials.js"></script>
-<script src="/finance.js"></script>
+<script src="/assets/financials.js?v=private1"></script>
+<script src="/finance.js?v=private1"></script>
 
 </body>
 </html>

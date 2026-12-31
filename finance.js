@@ -933,10 +933,9 @@ const PAGE = document.body?.dataset?.page;
 async function initFinance() {
   try {
     await bootstrapFinance();
+    await window.loadAdexProperties();
     loadProperties();
 
-    console.log("ADEX_DATA?", window.ADEX_DATA);
-    console.log("PROPERTIES length:", PROPERTIES.length);
 
     await loadFinancials();
     await loadCountyTaxActuals();
@@ -974,6 +973,7 @@ if (PAGE === "finance") {
 
   } catch (e) {
     console.error("initFinance failed:", e);
+    const msg=document.createElement("p");msg.setAttribute("role","alert");msg.textContent="Finance information could not be loaded. Sign in and refresh before editing.";document.querySelector(".workNav")?.after(msg);document.querySelectorAll("button[onclick*=saveFinancials]").forEach(b=>b.disabled=true);
   }
 }
 
