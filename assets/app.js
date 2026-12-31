@@ -633,6 +633,26 @@ async function accessFetch(path, opts = {}) {
 /* =======================
    EVENT TRACKING (PRIVACY-SAFE)
 ======================= */
+// Report deliberate filter changes once the visitor pauses, or immediately on departure.
+let pendingSearch, searchTimer, lastSearch;
+function flushSearch() {
+  clearTimeout(searchTimer);
+  if (!pendingSearch) return;
+  const {type, data, signature} = pendingSearch;
+  pendingSearch = null;
+  if (signature !== lastSearch) {
+    lastSearch = signature;
+    trackEvent(type, {...data, applied:true});
+  }
+}
+function queueSearch(type, data) {
+  clearTimeout(searchTimer);
+  pendingSearch = {type, data, signature: JSON.stringify(data)};
+  searchTimer = setTimeout(flushSearch, 1100);
+}
+window.addEventListener("pagehide", flushSearch);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSearch(); });
+
 function trackEvent(eventType, data = {}) {
   try {
     // The public email handler reads top-level fields. Keep analytics data intact.
@@ -656,7 +676,7 @@ function trackEvent(eventType, data = {}) {
       },
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
 
-      // ALL custom fields must be inside `data`
+      // Keep the event details separate from the page metadata.
       data
     });
 
@@ -1724,14 +1744,13 @@ function renderPropertiesPage(avail) {
   host.innerHTML = "";
 
   const controls = ensureFilterBar(host.id ? `#${host.id}` : "#propertyList", window.ADEX_DATA.rentals, "rentals");
-  const applyFilter = () => {
+  const applyFilter = (change) => {
   const country = controls?.countrySel?.value || "ALL";
 
-  /* 🔔 ADD THIS */
-  trackEvent("properties_filter", {
+  if (change) queueSearch("properties_filter", {
     country: country === "ALL" ? null : country
   });
-  /* 🔔 END ADD */
+
 
   const items = window.ADEX_DATA.rentals.filter(p =>
     (country === "ALL" ? true : p.country === country)
@@ -1905,9 +1924,7 @@ function renderPropertyDetailPage(avail) {
 
   setupLazy();
   wireCarousels(host);
-const viewKey = `property_view:${p.id}`;
-if (!sessionStorage.getItem(viewKey)) {
-  sessionStorage.setItem(viewKey, "1");
+{
   trackEvent("view_rental", {
   id: p.id,
   name: p.name,
@@ -2043,9 +2060,7 @@ if (descEl) {
   }
 
   /* ---------- TRACK ---------- */
-  const viewKey = `land_view:${l.id}`;
-  if (!sessionStorage.getItem(viewKey)) {
-    sessionStorage.setItem(viewKey, "1");
+  {
     trackEvent("view_land", {
   id: l.id,
   name: l.name,
@@ -2158,7 +2173,7 @@ if (controls && !controls.bar.querySelector(".acreHint")) {
   controls.bar.appendChild(hint);
 }
 
-  const applyFilter = () => {
+  const applyFilter = (change) => {
   const country = controls?.countrySel?.value || "ALL";
   const county = controls?.countySel?.value || "ALL";
 
@@ -2172,14 +2187,13 @@ if (controls && !controls.bar.querySelector(".acreHint")) {
       ? Number(controls.acreMax.value)
       : null;
 
-  /* 🔔 ADD THIS */
-  trackEvent("lands_filter", {
+  if (change) queueSearch("lands_filter", {
     country: country === "ALL" ? null : country,
     county: county === "ALL" ? null : county,
     minA,
     maxA
   });
-  /* 🔔 END ADD */
+
 
   const items = window.ADEX_DATA.lands.filter(l => {
     if (country !== "ALL" && l.country !== country) return false;
@@ -2468,6 +2482,10 @@ async function initLandsInteractiveMap() {
       const props = f.properties || {};
       const id = props.id;
       const land = (window.ADEX_DATA?.lands || []).find(x => x.id === id);
+      if (land) {
+        flushSearch();
+        trackEvent("view_land", { id:land.id, name:land.name, acres:land.acres, parcelId:land.parcelId, map:true });
+      }
       const assessor = land ? assessorLinkFor(land) : "#";
       const maps = land?.links?.maps || "#";
 
@@ -2761,7 +2779,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bindPropertyEditorSave();
   }
 
-  if (!sessionStorage.getItem("pv:" + location.pathname)) {
+  if (!onAdminPage && !sessionStorage.getItem("pv:" + location.pathname)) {
     sessionStorage.setItem("pv:" + location.pathname, "1");
     trackEvent("page_view", { auth: !!who });
   }
