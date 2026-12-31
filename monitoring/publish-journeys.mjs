@@ -34,3 +34,13 @@ for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.b
 console.log('Verified deployed revision, summary bindings and schedule');
 
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
+
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'};
+const zones=await fetch('https://api.cloudflare.com/client/v4/zones?name=adexholdings.com',{headers,redirect:'error'});
+const zone=(await zones.json()).result?.find(z=>z.name==='adexholdings.com'&&z.account.id==='8956c5a630c91f81296ffb3e8f9a7532');
+console.log('Portal zone available',zones.status,!!zone);
+if(zone){
+ const files=['assets/financials.js','assets/financials.js?v=private1','finance.js','investors.html','privacy.html','hoa-monitor.html','trust-portfolio-summary.pdf'].flatMap(p=>['https://adexholdings.com/','https://www.adexholdings.com/'].map(h=>h+p));
+ const purged=await fetch('https://api.cloudflare.com/client/v4/zones/'+zone.id+'/purge_cache',{method:'POST',headers,body:JSON.stringify({files}),redirect:'error'});
+ console.log('Portal targeted cache refresh',purged.status,(await purged.json()).success);
+}
