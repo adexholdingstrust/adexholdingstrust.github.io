@@ -43,7 +43,7 @@ const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.fin
 assert.ok(ns);
 const kv=async (key,method='GET',body,query='')=>{
  const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok)throw Error('Storage '+r.status);
+ if(!r.ok){const err=await r.json().catch(()=>({}));throw Error('Storage '+r.status+' '+err.errors?.map(e=>e.code+' '+e.message?.slice(0,110)).join(','))}
  return r.text();
 };
 const temp='monitor:setup:snowball-v1';
