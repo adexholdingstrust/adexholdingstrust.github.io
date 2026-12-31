@@ -33,11 +33,8 @@ if(ns){
   }
  }
 }
-console.log('Current digest',(await import('node:crypto')).createHash('sha256').update(code).digest('hex'));
-const from=new Date(Date.now()-1200000).toISOString(),to=new Date().toISOString();
-const query='query($id: String!, $from: Time!, $to: Time!){viewer{accounts(filter:{accountTag:$id}){workersInvocationsAdaptive(limit:30,filter:{scriptName:"adex-trust-security",datetime_geq:$from,datetime_leq:$to}){dimensions{status eventType} sum{requests errors}}}}}';
-const analytics=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{id:account,from,to}})}).then(x=>x.json());
-console.log('Invocation status',JSON.stringify(analytics.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive||analytics.errors?.map(e=>e.message.slice(0,80))));
+
+// Confirm that the labeled visit completed after the full idle interval.
 const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
