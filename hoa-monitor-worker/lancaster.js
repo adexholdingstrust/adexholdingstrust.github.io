@@ -1,3 +1,4 @@
+import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
 import {localDate,validDate} from './snapshots.js';
 export async function billSchedule(env,id,now){
  if(!['lancaster-ca-210','lancaster-ca-253'].includes(id))return null;
@@ -27,7 +28,8 @@ export function billNotice(b,owner=false){
  ].join('\n')};
 }
 
-export async function acquisitionPlans(env){
+export async function acquisitionPlans(env,now=new Date()){
+ const loans=await env.HOA_MONITOR_KV.get('monitor:loan-baseline:v1','json')||{};
  const plans=await env.HOA_MONITOR_KV.get('monitor:acquisition:v1','json');
  const result={};
  for(const id of ['lancaster-ca-210','lancaster-ca-253']){
@@ -35,7 +37,8 @@ export async function acquisitionPlans(env){
   if(p?.payer==='seller' && [1,2].includes(p.number) && /^20\d\d-(0[1-9]|1[0-2])$/.test(p.target))
    {
     const state=await env.HOA_MONITOR_KV.get('monitor:milestones:'+id,'json');
-    result[id]={number:p.number,target:payoffMonth({...p,...state,paidOn:null})||p.target,payer:state?.taxOn?'owner':'seller',paidOn:state?.paidOn||null,deedOn:state?.deedOn||null,taxOn:state?.taxOn||null};
+    const projected=scheduledLoan({...p,...loans[id],...state},localDate(now,'America/Los_Angeles'));
+    result[id]={number:p.number,target:projected.principal===0&&projected.asOf?projected.asOf.slice(0,7):payoffMonth({...projected,paidOn:null})||p.target,payer:state?.taxOn?'owner':'seller',paidOn:state?.paidOn||null,deedOn:state?.deedOn||null,taxOn:state?.taxOn||null};
    }
  }
  return result;
@@ -62,7 +65,7 @@ export function payoffMonth(p){
  if(payment<=p.principal*r)return null;
  const n=Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
  if(n<1||n>1200)return null;
- const date=new Date(p.asOf.slice(0,7)+'-01T12:00:00Z');
- date.setUTCMonth(date.getUTCMonth()+n);
+ const date=new Date((p.nextMonth||p.asOf.slice(0,7))+'-01T12:00:00Z');
+ date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
  return date.toISOString().slice(0,7);
 }

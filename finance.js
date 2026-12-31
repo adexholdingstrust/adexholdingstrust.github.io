@@ -130,8 +130,8 @@ function payoffMonth(p){
  if(payment<=p.principal*r)return null;
  const n=Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
  if(n<1||n>1200)return null;
- const date=new Date(p.asOf.slice(0,7)+'-01T12:00:00Z');
- date.setUTCMonth(date.getUTCMonth()+n);
+ const date=new Date((p.nextMonth||p.asOf.slice(0,7))+'-01T12:00:00Z');
+ date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
  return date.toISOString().slice(0,7);
 }
 function renderAcquisitions(only){
@@ -165,7 +165,8 @@ function renderAcquisitions(only){
   const monthly=plan.paidOn?0:plan.monthly??fallback;
   const target=payoffMonth(plan);
   const displayDate=m=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
-  add('div','Remaining balance'+(plan.asOf&&!plan.paidOn?' · '+plan.asOf:''),'margin-top:16px;font-size:12px;opacity:.8');
+  const regular=plan.regular||[];
+  add('div',(regular.length&&!plan.paidOn?'Estimated balance':'Remaining balance')+(plan.asOf&&!plan.paidOn?' · '+plan.asOf:''),'margin-top:16px;font-size:12px;opacity:.8');
   add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
   const metric=(label,value)=>{const r=add('div','','display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;padding:6px 0');const b=document.createElement('b');b.textContent=value;r.append(label,b)};
   metric('Monthly payment',monthly==null?'Not entered':format(monthly));
@@ -173,6 +174,22 @@ function renderAcquisitions(only){
   const computed=payoffMonth({...plan,target:null});
   if(plan.target&&!plan.paidOn)metric('Estimated payoff',plan.principal===0?'Confirm payoff':computed?displayDate(computed):'Needs terms');
   if(plan.paidOn)add('small','Paid off '+plan.paidOn);
+  if(!plan.paidOn){
+   metric('Next deduction',plan.paused?'Paused':plan.principal===0?'Complete':plan.nextDue||'Check loan terms');
+   if(plan.nextDue){
+    const net=Math.round(plan.monthly*100)-Math.round((plan.fee||0)*100)-Math.round(Math.round(plan.principal*100)*plan.apr/1200);
+    metric('Projected principal',format(Math.min(plan.principal,net/100)));
+   }
+  }
+  if(regular.length){
+   const history=add('details','','margin:8px 0;font-size:13px');
+   const label=document.createElement('summary');label.textContent='Scheduled estimates ('+regular.length+')';label.style.cursor='pointer';history.append(label);
+   for(const r of [...regular].reverse()){
+    const entry=document.createElement('p');
+    entry.textContent=r.date+' · Principal '+format(r.principal/100)+' · Interest '+format(r.interest/100)+' · Fee '+format(r.fee/100)+' · Balance '+format(r.balance/100);
+    history.append(entry);
+   }
+  }
   metric('Deed',plan.deedOn||'Unconfirmed');
   metric('Tax responsibility',plan.taxOn?'Owner · '+plan.taxOn:acquisitionIds.includes(id)?'Seller':'Confirm status');
   if(!plan.paidOn&&plan.monthly==null&&fallback)add('small','Payment from finance records. Enter loan terms to calculate payoff.','display:block;margin:6px 0');
@@ -189,7 +206,10 @@ function renderAcquisitions(only){
    if(type==='date')input.max=today;
    input.oninput=()=>dirty();l.append(label,input);edit.append(l);terms[key]={input,label,type};
   }
-  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent='Exclude taxes and insurance. Enter 0 for interest-free loans. Leave the payoff override blank to calculate from the next month.';edit.append(hint);
+  const pauseLabel=document.createElement('label'),pause=document.createElement('input');
+  pause.type='checkbox';pause.checked=!!plan.paused;pause.style.cssText='width:18px;height:18px;margin-right:8px';
+  pause.onchange=()=>dirty();pauseLabel.append(pause,'Pause monthly deductions');edit.append(pauseLabel);
+  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent='Exclude taxes and insurance. Enter 0 for interest-free loans. Payments are estimated on the 15th. Correct a missed payment with the actual balance and statement date. Resuming starts next month.';edit.append(hint);
   const extras=plan.extras||[],active=extras.filter(e=>!e.reversedAt);
   if(active.length)metric('Extra principal recorded',format(active.reduce((sum,e)=>sum+e.cents,0)/100));
   const box=add('details','','margin-top:12px;border-top:1px solid #8093a544');
@@ -294,6 +314,8 @@ function renderAcquisitions(only){
     data[k]=cb.checked?date.value:null;
     if(data[k]!==plan[k])changes.push(label+' — '+(data[k]||'clear confirmation'));
    }
+   data.paused=pause.checked;
+   if(data.paused!==!!plan.paused)changes.push(data.paused?'Pause deductions':'Resume next month');
    if(!changes.length){msg.textContent='No changes.';return}
    if(acquisitionIds.includes(id)&&data.taxOn&&(!data.paidOn||data.taxOn<data.paidOn)){msg.textContent='Confirm payoff on or before the tax transfer date.';return}
    if(!confirm(title+'\n\n'+changes.join('\n')+'\n\nSave these changes to the dashboard and reminders?'))return;
