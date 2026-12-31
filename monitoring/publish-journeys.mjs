@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='577b7e898904b7878abbf04bb8f5165a790f0b901bae438f929da299d62fcae6';
+const pin='f2c65ac6f56277255ab16a1f4685990588f4097b836fbc7f8a2aeae394dd6e57';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -42,20 +42,7 @@ import {spawnSync} from 'node:child_process';
 const catalog=JSON.parse(src.split('if(url.searchParams.get("view")==="property-metadata")return Response.json(')[1].split(',{headers:{"Cache-Control":"private, no-store"')[0]);
 const all=[...catalog.rentals,...catalog.lands];
 console.log('Portfolio count',all.length);
-const start=src.lastIndexOf('async function acquisitionRequest(');
-assert.ok(start>0&&src.slice(start).trim()==="async function acquisitionRequest(req,store){\n const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});\n const ids=['lancaster-ca-210','lancaster-ca-253'];\n const key=id=>'monitor:milestones:'+id;\n try{\n  const base=await store.get('monitor:acquisition:v1','json');\n  if(!ids.every(id=>base?.[id]?.payer==='seller'))return reply({error:'Configuration unavailable'},503);\n  const read=async id=>({...base[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});\n  if(req.method==='GET')return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await read(id)]))));\n  if(req.method!=='POST'||req.headers.get('Origin')!=='https://adexholdings.com'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-Adex-Action')!=='acquisition')return reply({error:'Invalid request'},403);\n  const raw=await req.text();\n  if(raw.length>1024)return reply({},413);\n  let input;try{input=JSON.parse(raw)}catch{return reply({},400)}\n  if(!ids.includes(input?.id))return reply({},400);\n  const {id,revision,paidOn,deedOn,taxOn}=input;\n  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());\n  const valid=d=>d===null||(typeof d==='string'&&/^20\\d\\d-\\d\\d-\\d\\d$/.test(d)&&d<=today&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);\n  if(![paidOn,deedOn,taxOn].every(valid)||taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);\n  const current=await read(id);\n  if(current.revision!==revision)return reply({error:'Record changed. Reload before saving.'},409);\n  const data={paidOn,deedOn,taxOn,payer:taxOn?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};\n  await store.put(key(id),JSON.stringify(data));\n  return reply({...current,...data});\n }catch{return reply({error:'Acquisition storage unavailable'},503)}\n}");
-const code=src.slice(0,start)+acquisitionRequest.toString()+'\n';
-assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
-const form=new FormData();
-form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Private portfolio loan details'}}));
-form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v=await api('/versions',form);
-await new Promise(r=>setTimeout(r,5000));
-const details=await api('/versions/'+v.id);
-const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
-assert.equal(names(details.resources.bindings),names(settings.bindings));
-assert.equal(await current(),previous);
-if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
-await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
-assert.equal(await current(),v.id);
-console.log('Verified portfolio',hash(code),v.id);
+
+const ids=["co-townhouse","co-condo","ca-sfh-fallbrook","lagos-sterling-greenbay-apt7","lagos-ibudo-wura-house63","pahrump-nv-232","apache-az-464","navajo-az-10","elko-nv-10a-1","elko-nv-10a-2","iron-ut-113","modena-ut-112","lancaster-ca-253","lancaster-ca-210","valencia-nm-rge-1","valencia-nm-rancho-215"];
+console.log('Portfolio count missing',ids.filter(id=>!all.some(p=>p.id===id)).join(','),'extra',all.filter(p=>!ids.includes(p.id)).length);
+console.log('Portfolio count mortgage fields',Object.keys(all[0].Mortgage||{}).join(','));
