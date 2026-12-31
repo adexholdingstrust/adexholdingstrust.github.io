@@ -15,25 +15,6 @@ console.log(JSON.stringify({zoneAccess:matching.map(z=>({id:z.id,name:z.name})),
 if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers/routes`);console.log(JSON.stringify({routes:Array.isArray(routes)?routes.map(r=>({pattern:r.pattern,script:r.script})):{httpStatus:routes.httpStatus||null}}));}
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
-if(production.ok){const source=await production.text();const code=await new Response(source,{headers:{'content-type':production.headers.get('content-type')}}).formData().then(f=>f.get('worker.js')).then(v=>typeof v==='string'?v:v.text());
-const ns=settings.bindings?.find(b=>b.name==='ADEX_KV')?.namespace_id;
-if(ns){const resp=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/storage/kv/namespaces/'+ns+'/values/journey:health',{headers:{Authorization:'Bearer '+token}}); console.log('Summary check',resp.status,resp.ok?JSON.stringify(await resp.json()):'unavailable');}
-
-if(ns){
- const base='/accounts/'+account+'/storage/kv/namespaces/'+ns;
- const keys=await get(base+'/keys?prefix=journey%3Aopen%3A');
- const archived=await get(base+'/keys?prefix=journey%3Ahistory%3A');
- if(Array.isArray(keys)&&Array.isArray(archived)){
-  const test=keys.filter(k=>k.metadata?.source==='AdexCheck / verification');
-  const latest=Math.max(...keys.filter(k=>test.some(e=>e.metadata.s===k.metadata?.s)).map(k=>k.metadata.t));
-  console.log('Visitor check',JSON.stringify({testPending:test.length>0,eligible:latest>0?new Date(latest+1800000).toISOString():null,completed:archived.length}));
-  for(const row of archived.filter(x=>x.metadata.last>=Date.parse('2026-12-31T17:53:00Z')&&x.metadata.last<Date.parse('2026-12-31T17:56:00Z')).slice(0,5)){
-   const r=await fetch('https://api.cloudflare.com/client/v4'+base+'/values/'+encodeURIComponent(row.name),{headers:{Authorization:'Bearer '+token}});
-   if(r.ok){const visit=await r.json(); if(visit.source==='AdexCheck / verification')console.log('Test summary accepted',JSON.stringify({events:visit.events.length,listings:visit.events.filter(e=>e.kind.endsWith('viewed')&&e.ms>0).length,active:visit.total>0}));}
-  }
- }
-}
-
-const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
+if(production.ok){const source=await production.text();const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
