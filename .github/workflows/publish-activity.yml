@@ -1,11 +1,6 @@
 name: Verify public activity email delivery
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'monitoring/verify-activity-delivery.mjs'
-      - '.github/workflows/publish-activity.yml'
 permissions:
   contents: read
 jobs:
