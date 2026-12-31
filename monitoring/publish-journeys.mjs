@@ -1,12 +1,9 @@
-import {adexJourneys,journeyCron,assemble} from './journeys.mjs';
+import {adexJourneys,journeyCron} from './journeys.mjs';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
-import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='d0b26a4b32fa4357c8f45efd73579212c664983449f3ae78fec2359d2f373fa4';
+const pin='e1978168749b5b4adaf1b15112105921539b0f2129872d92d929560f40430ac7';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -29,30 +26,9 @@ console.log('Worker digest',hash(src));
 const schedules=async()=>{const d=await api('/schedules');return d.schedules||d};
 const before=await schedules();
 if(before.length && !before.every(x=>x.cron==='*/2 * * * *'))throw Error('Unexpected schedule');
-if(hash(src)!==pin)throw Error('Check current version '+hash(src));
-assert.equal(previous,'1584803a-ad1b-43ef-86be-00155d7d43d1');
+assert.equal(hash(src),pin);
+assert.ok(src.includes(adexJourneys.toString())&&src.includes(journeyCron.toString()));
+assert.ok(before.some(s=>s.cron==='*/2 * * * *'));
 const settings=await api('/settings');
-const {adexNotice}=await import('./public-activity.mjs');
-const noticeAt=src.indexOf('function adexNotice('), engineAt=src.indexOf('function adexJourneys(');
-assert.ok(noticeAt>0&&engineAt>noticeAt&&src.slice(noticeAt,engineAt).trim().endsWith('return {key,subject,text,html};\n}'));
-const code=src.slice(0,noticeAt)+adexNotice.toString()+'\n'+adexJourneys.toString()+'\n'+journeyCron.toString()+'\n';
-console.log('New bundle digest',hash(code));
-assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0,'Worker syntax check');
-const form=new FormData();
-form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,
- bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Adex private visitor activity and idle summaries'}}));
-form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v=await api('/versions',form);
-console.log('Staged revision',v.id);
-const details=await api('/versions/'+v.id);
-const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
-if(names(details.resources.bindings)!==names(settings.bindings))throw Error('Bindings changed');
-assert.equal(await current(),previous);
-if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
-await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
-assert.equal(await current(),v.id);
-console.log('Verified activity deployment',v.id,'Previous',previous);
-
-if(!before.length)await api('/schedules',[{cron:'*/2 * * * *'}],'PUT');
-assert.ok((await schedules()).some(x=>x.cron==='*/2 * * * *'));
-console.log('Verified summary schedule');
+for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.bindings.some(b=>b.name===name));
+console.log('Verified deployed revision, summary bindings and schedule');
