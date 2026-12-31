@@ -48,15 +48,7 @@ const kv=async (key,method='GET',body,query='')=>{
 };
 const temp='monitor:setup:loan-v2';
 
-import {privateDecrypt} from 'node:crypto';
-const data=JSON.parse(privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('fY67deWM9EJb5JJqVr+N2qtLXJO8zgwSeCxNqC9x6Va9A1dJGxsDemEr5jCsi1J4GzYKBZye3U2+8KFxc5uuJM8/IyMpz/awC2jSFnElwHVvgUi3eYtJAtntT9bwM4E1bp/2gcqUCegGh/kF+XDYd60uz1AP3tx+kkbEdJ+2d3DoQHqMqLMXnOLYPpksftwrRdlP7KPcTEtKTRDOLEEH1bfEQOdPRVxivFiBdVGzJJGN4c6q3S+oFrTQTdObcitkSuZyh5Gd5Ix3cIbnuO9q5QRAaUYKiMrEKlFYDRD8jz8xWQZW5jcoZR/q4kFg02ak7frxkwfX9/2nQu5y1k/MWd7kIry1JgL7rQeOaG6NN1XTvmSVb/E0W6GFsJ/BTy+HJG/t+iV5nz7Vv566D/ukUH75slzSGXRg2wtp/Q8KQSLJNV7MzBX03Sg/anKmG/GtP0HIc3ln475O7XD/mGLz7LBv5TJqfpdy9QHWt2M6Dr1WBrAW9LW109aXACREK3f8','base64')).toString());
-const records={};
-for(const [id,principal,monthly,apr,fee,asOf] of data){
- assert.ok(principal>=0&&monthly>0);
- records[id]={principal,monthly,apr,fee,asOf};
-}
-const key='monitor:loan-baseline:v1';
-await kv(key,'PUT',JSON.stringify(records));
-if(await kv(key)!==JSON.stringify(records))throw Error('Readback failed');
-await kv(temp,'DELETE');
-console.log('Verified loan baseline count',data.length);
+import {generateKeyPairSync} from 'node:crypto';
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
+await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
+console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));

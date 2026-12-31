@@ -35,7 +35,7 @@ export async function acquisitionPlans(env){
   if(p?.payer==='seller' && [1,2].includes(p.number) && /^20\d\d-(0[1-9]|1[0-2])$/.test(p.target))
    {
     const state=await env.HOA_MONITOR_KV.get('monitor:milestones:'+id,'json');
-    result[id]={number:p.number,target:p.target,payer:state?.taxOn?'owner':'seller',paidOn:state?.paidOn||null,deedOn:state?.deedOn||null,taxOn:state?.taxOn||null};
+    result[id]={number:p.number,target:payoffMonth({...p,...state,paidOn:null})||p.target,payer:state?.taxOn?'owner':'seller',paidOn:state?.paidOn||null,deedOn:state?.deedOn||null,taxOn:state?.taxOn||null};
    }
  }
  return result;
@@ -52,4 +52,17 @@ export function transferReview(plan,now){
  'Estimated payoff month '+plan.target+'. Confirm the final balance and obtain a payoff statement and tax receipts from the seller.',
  'After payoff, obtain the deed, confirm recording and county ownership, and update the tax payer and receipt monitoring. The estimate alone does not change responsibility.'
  ].join('\n')};
+}
+
+export function payoffMonth(p){
+ if(p.paidOn)return p.paidOn.slice(0,7);
+ if(p.target)return p.target;
+ if(!p.asOf||!(p.principal>0)||p.apr==null||!(p.monthly>0))return null;
+ const payment=p.monthly-(p.fee||0),r=p.apr/1200;
+ if(payment<=p.principal*r)return null;
+ const n=Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
+ if(n<1||n>1200)return null;
+ const date=new Date(p.asOf.slice(0,7)+'-01T12:00:00Z');
+ date.setUTCMonth(date.getUTCMonth()+n);
+ return date.toISOString().slice(0,7);
 }

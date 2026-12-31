@@ -110,7 +110,8 @@ let plans={};
 const sellerPays=(id,month)=>acquisitionIds.includes(id)&&(!plans[id]?.taxOn||monitorMonth(month)<plans[id].taxOn.slice(0,7));
 function adjustedRecord(id,record,month){
  const paid=plans[id]?.paidOn;
- return paid&&monitorMonth(month)>paid.slice(0,7)?{...record,mortgage:0}:record;
+ if(paid&&monitorMonth(month)>paid.slice(0,7))return {...record,mortgage:0};
+ return plans[id]?.monthly!=null&&!Number(record.mortgage)?{...record,mortgage:plans[id].monthly}:record;
 }
 async function loadPlans(){
  try{
@@ -121,27 +122,79 @@ async function loadPlans(){
   plans=data;
  }catch{plans={};}
 }
-function renderAcquisitions(){
+function payoffMonth(p){
+ if(p.paidOn)return p.paidOn.slice(0,7);
+ if(p.target)return p.target;
+ if(!p.asOf||!(p.principal>0)||p.apr==null||!(p.monthly>0))return null;
+ const payment=p.monthly-(p.fee||0),r=p.apr/1200;
+ if(payment<=p.principal*r)return null;
+ const n=Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
+ if(n<1||n>1200)return null;
+ const date=new Date(p.asOf.slice(0,7)+'-01T12:00:00Z');
+ date.setUTCMonth(date.getUTCMonth()+n);
+ return date.toISOString().slice(0,7);
+}
+function renderAcquisitions(only){
+ const catalog=[{"id":"co-townhouse","name":"Aurora Hoye Drive Colorado Townhouse","currency":"USD","group":"Rental"},{"id":"co-condo","name":"Aurora Oxford Place Colorado Condo","currency":"USD","group":"Rental"},{"id":"ca-sfh-fallbrook","name":"Fallbrook Single-Family Home","currency":"USD","group":"Rental"},{"id":"lagos-sterling-greenbay-apt7","name":"Sterling Cooperative Estate – Apartment 7","currency":"NGN","group":"Rental"},{"id":"lagos-ibudo-wura-house63","name":"Ibudo Wura – House 63","currency":"NGN","group":"Rental"},{"id":"pahrump-nv-232","name":"Pahrump, Nevada","currency":"USD","group":"Land"},{"id":"apache-az-464","name":"Apache County, Arizona (Arizona Park Estates Unit IV)","currency":"USD","group":"Land"},{"id":"navajo-az-10","name":"Navajo County, Arizona","currency":"USD","group":"Land"},{"id":"elko-nv-10a-1","name":"Elko County, Nevada (Parcel 007-12Q-011)","currency":"USD","group":"Land"},{"id":"elko-nv-10a-2","name":"Elko County, Nevada (Parcel 010-81H-024)","currency":"USD","group":"Land"},{"id":"iron-ut-113","name":"Garden Valley Ranchos Lot 1883 Unit 5, Beryl, UT 84714","currency":"USD","group":"Land"},{"id":"modena-ut-112","name":"Lot 3872 Garden Valley Ranchos #Unit 5, Modena, UT 84753 - Garden Valley Ranchos","currency":"USD","group":"Land"},{"id":"lancaster-ca-253","name":"Lancaster, CA (Parcel 3344-011-068)","currency":"USD","group":"Land"},{"id":"lancaster-ca-210","name":"Lancaster, CA (Parcel 3322-023-014)","currency":"USD","group":"Land"},{"id":"valencia-nm-rge-1","name":"Valencia County, NM (Rio Grande Estates)","currency":"USD","group":"Land"},{"id":"valencia-nm-rancho-215","name":"Valencia County, NM (Rancho Rio Grande)","currency":"USD","group":"Land"}];
+ const metadata=[...(window.ADEX_DATA?.rentals||[]),...(window.ADEX_DATA?.lands||[])];
+ const inventory=catalog.map(p=>({...p,...metadata.find(q=>q.id===p.id)}));
  const root=document.getElementById('acquisitionPlans');
  if(!root)return;
- root.replaceChildren();
- for(const id of acquisitionIds){
+ if(!only)root.replaceChildren();
+ const search=document.getElementById('loanSearch'),group=document.getElementById('loanGroup');
+ function filter(){
+  for(const card of root.children)card.hidden=!!((group?.value&&card.dataset.kind!==group.value)||!card.textContent.toLowerCase().includes((search?.value||'').trim().toLowerCase()));
+ }
+ if(search)search.oninput=filter;
+ if(group)group.onchange=filter;
+ for(const {id} of inventory){
+  if(only&&only!==id)continue;
   const plan=plans[id],panel=document.createElement('article');
-  root.appendChild(panel);
+  panel.dataset.loan=id;
+  if(only)root.querySelector('[data-loan="'+id+'"]').replaceWith(panel);else root.appendChild(panel);
   panel.style.cssText='border:1px solid #8093a555;border-radius:14px;padding:20px;border-top:3px solid #bc9656';
   const add=(tag,text,style='')=>{const el=document.createElement(tag);el.textContent=text;el.style.cssText=style;panel.appendChild(el);return el;};
-  const title='Lancaster '+(acquisitionIds.indexOf(id)+1)+' · Parcel '+id.slice(-3);
-  add('strong',title,'font-size:18px');
-  if(!plan){add('p','Status unavailable. Reload after signing in. Seller-paid estimates are shown until verified.');continue;}
-  const target=new Date(plan.target+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
-  const monthly=Number(FINANCIALS[id]?.mortgage);
-  add('p',plan.paidOn?'Paid off · '+plan.paidOn:'Estimated payoff · '+target+(monthly>0?' · '+usd(monthly)+'/mo':''),'margin:8px 0');
-  add('p',plan.taxOn?'You pay property taxes from '+plan.taxOn:'Seller pays property taxes','font-weight:600;margin:6px 0 14px');
+  const property=inventory.find(p=>p.id===id);
+  const title=property?.name||id;
+  const currency=property?.currency==='NGN'?'NGN':'USD';
+  const format=n=>new Intl.NumberFormat('en-US',{style:'currency',currency}).format(n);
+  add('div',property?.group+' · '+currency,'letter-spacing:1px;font-size:11px;font-weight:700;margin-bottom:6px');
+  add('strong',title,'font-size:17px;line-height:1.4;overflow-wrap:anywhere');
+  if(!plan){add('p','Loan status unavailable. Reload after signing in.');continue;}
+  const fallback=Number(FINANCIALS[id]?.mortgage)||((property.Mortgage?.period==='month'&&Number(property.Mortgage.amount))||null);
+  const monthly=plan.paidOn?0:plan.monthly??fallback;
+  const target=payoffMonth(plan);
+  const displayDate=m=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+  add('div','Remaining balance'+(plan.asOf&&!plan.paidOn?' · '+plan.asOf:''),'margin-top:16px;font-size:12px;opacity:.8');
+  add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate&&!plan.updatedAt?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
+  const metric=(label,value)=>{const r=add('div','','display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;padding:6px 0');const b=document.createElement('b');b.textContent=value;r.append(label,b)};
+  metric('Monthly payment',monthly==null?'Not entered':format(monthly));
+  metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):'Needs terms');
+  const computed=payoffMonth({...plan,target:null});
+  if(plan.target&&computed&&computed!==plan.target&&!plan.paidOn)metric('At scheduled payment',displayDate(computed));
+  if(plan.paidOn)add('small','Paid off '+plan.paidOn);
+  metric('Deed',plan.deedOn||'Unconfirmed');
+  metric('Tax responsibility',plan.taxOn?'Owner · '+plan.taxOn:acquisitionIds.includes(id)?'Seller':'Confirm status');
+  if(!plan.paidOn&&plan.monthly==null&&fallback)add('small','Payment from finance records. Enter loan terms to calculate payoff.','display:block;margin:6px 0');
+  panel.dataset.kind=property.group;
+  const edit=add('details','','margin-top:14px;border-top:1px solid #8093a544');
+  const summary=document.createElement('summary');summary.textContent='Edit loan and milestones';summary.style.cssText='cursor:pointer;font-weight:600;padding:12px 0';edit.append(summary);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
+  const terms={};
+  for(const [key,label,type] of [['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fee','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
+   const l=document.createElement('label'),input=document.createElement('input');
+   l.style.cssText='display:block;margin:10px 0;font-size:13px';
+   input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';
+   if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}
+   if(type==='date')input.max=today;
+   input.oninput=()=>dirty();l.append(label,input);edit.append(l);terms[key]={input,label,type};
+  }
+  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent='Exclude taxes and insurance. Enter 0 for interest-free loans. Leave the payoff override blank to calculate from the next month.';edit.append(hint);
   const fields=[['paidOn','Paid off'],['deedOn','Deed recorded'],['taxOn','I pay property taxes']];
   const controls={};
   for(const [name,label] of fields){
    const row=add('div','','display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #8093a544');
+   edit.append(row);
    const l=document.createElement('label'),cb=document.createElement('input'),date=document.createElement('input');
    cb.type='checkbox';cb.checked=!!plan[name];cb.style.cssText='width:18px;height:18px;accent-color:#287665;margin:0 9px 0 0';
    l.style.cssText='display:flex;align-items:center;margin:0;font-size:14px';l.append(cb,label);
@@ -154,17 +207,23 @@ function renderAcquisitions(){
   }
   const msg=add('div','','font-size:13px;line-height:1.5;margin:8px 0');msg.setAttribute('role','status');
   const save=add('button','Save changes','padding:11px 16px;border-radius:8px;background:#176655;color:white;font-weight:600;border:none;cursor:pointer');
-  save.type='button';save.disabled=true;
+  edit.append(msg,save);save.type='button';save.disabled=true;
   const dirty=()=>{save.disabled=false;msg.textContent='Changes have not been saved.'};
   save.onclick=async()=>{
    const data={id,revision:plan.revision},changes=[];
+   for(const [k,{input,label,type}] of Object.entries(terms)){
+    if(!input.checkValidity()){msg.textContent='Check '+label;return}
+    data[k]=!input.value?null:type==='number'?Number(input.value):input.value;
+    if(data[k]!== (plan[k]??null))changes.push(label+' — '+(data[k]??'clear'));
+   }
+   if(data.principal!==null&&!data.asOf){msg.textContent='Enter the balance date.';return}
    for(const [k,{cb,date,label}] of Object.entries(controls)){
     if(cb.checked&&(!date.value||!date.checkValidity())){msg.textContent='Enter a valid date through today for '+label+'.';return}
     data[k]=cb.checked?date.value:null;
     if(data[k]!==plan[k])changes.push(label+' — '+(data[k]||'clear confirmation'));
    }
    if(!changes.length){msg.textContent='No changes.';return}
-   if(data.taxOn&&(!data.paidOn||data.taxOn<data.paidOn)){msg.textContent='Confirm payoff on or before the tax transfer date.';return}
+   if(acquisitionIds.includes(id)&&data.taxOn&&(!data.paidOn||data.taxOn<data.paidOn)){msg.textContent='Confirm payoff on or before the tax transfer date.';return}
    if(!confirm(title+'\n\n'+changes.join('\n')+'\n\nSave these changes to the dashboard and reminders?'))return;
    save.disabled=true;msg.textContent='Saving…';
    try{
@@ -173,14 +232,15 @@ function renderAcquisitions(){
     const saved=await r.json();
     if(!saved.revision)throw Error('Reload to verify the change.');
     plans[id]=saved;
-    const other=root.children[1-acquisitionIds.indexOf(id)];
-    renderAcquisitions();
-    root.children[1-acquisitionIds.indexOf(id)].replaceWith(other);
-    root.children[acquisitionIds.indexOf(id)].querySelector('[role=status]').textContent='Saved. Monitoring may take a minute to update.';
+    renderAcquisitions(id);
+    const updated=root.querySelector('[data-loan="'+id+'"]');
+    updated.querySelector('details').open=true;
+    updated.querySelector('[role=status]').textContent='Saved. Monitoring may take a minute to update.';
     renderTable();renderHOATable();
    }catch(e){msg.textContent=e.message;save.disabled=false;}
   };
  }
+ filter();
 }
 let COUNTY_TAX_ACTUALS = new Map();
 let HOA_ASSESSMENT_ACTUALS = new Map();

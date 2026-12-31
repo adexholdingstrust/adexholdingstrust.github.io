@@ -495,11 +495,12 @@ tr {
 <div class="card" style="margin-bottom:18px"><div class="cardBody" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><strong>HOA Payment Monitoring</strong><div style="font-size:13px;opacity:.75;margin-top:4px">Review assessments, contacts and payment-verification readiness.</div></div><a href="/hoa-monitor.html" style="display:inline-block;padding:11px 16px;border:1px solid #5b9de4;border-radius:10px;color:inherit;text-decoration:none;font-weight:700">Open HOA Dashboard →</a></div></div>
 
 <section class="card" aria-labelledby="acquisitionTitle">
-<div class="cardHead"><span id="acquisitionTitle">Property acquisition status</span></div>
+<div class="cardHead"><span id="acquisitionTitle">Loans &amp; ownership</span></div>
 <div class="cardBody">
-<p>Record each milestone separately. Check a box, choose the effective date and save. Uncheck a box to correct an entry.</p>
+<p>Balances reflect the last statement you entered. Estimates assume monthly payments starting the following month. Confirm payoff separately.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0"><input type="search" id="loanSearch" aria-label="Find property" placeholder="Find a property or parcel" style="flex:1;min-width:170px;padding:10px"><select id="loanGroup" aria-label="Property group" style="width:auto;padding:10px"><option value="">All properties</option><option>Rental</option><option>Land</option></select></div>
 <div id="acquisitionPlans" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px"></div>
-<p style="font-size:13px">These controls update Adex records and reminders only. They do not send money or record a deed. Taxes enter the budget in the transfer month. Loan payments stop the month after payoff.</p>
+<p style="font-size:13px">These controls update Adex records and reminders only. They do not send money or record a deed. Lancaster taxes enter the budget in the transfer month. Loan payments stop the month after payoff.</p>
 </div></section>
 <!-- PRIVATE LIVE MONITORING -->
 <div class="card">
@@ -589,7 +590,7 @@ tr {
 <dialog id="propertyModal" aria-labelledby="modalTitle"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="modalTitle"></h2><div id="modalContent"></div></dialog>
 <script src="/assets/financials.js?v=private1"></script>
 <script src="/finance-live.js?v=milestone2"></script>
-<script src="/finance.js?v=milestone2"></script>
+<script src="/finance.js?v=portfolioLoans3"></script>
 
 </body>
 </html>

@@ -1,4 +1,4 @@
-import {billSchedule,billNotice,acquisitionPlans,transferReview} from './lancaster.js';
+import {billSchedule,billNotice,payoffMonth,acquisitionPlans,transferReview} from './lancaster.js';
 /* Isolated monitoring service. No finance KV binding and no payment initiation. */
 import registry from '../monitoring/county-tax-registry.json' with {type:'json'};
 import {HOA_ALERT_RECIPIENTS} from '../monitoring/hoa-rules.js';
@@ -114,6 +114,24 @@ export async function runScheduled(env,now=new Date()) {
   const expected=[...Object.keys(HOA_PROPERTIES).map(propertyId=>({kind:'hoa',propertyId})),...registry.properties.map(p=>({kind:'tax',propertyId:p.propertyId}))];
   const plans=await acquisitionPlans(env).catch(()=>({}));
   let checked=0,failed=0,missing=0;const missingRecords=[];
+  try{
+   const loans=await env.HOA_MONITOR_KV.get('monitor:loan-baseline:v1','json')||{};
+   const month=localDate(now,'America/Los_Angeles').slice(0,7);
+   for(const [id,name] of Object.entries({"co-townhouse":"Aurora Hoye Drive Colorado Townhouse","co-condo":"Aurora Oxford Place Colorado Condo","ca-sfh-fallbrook":"Fallbrook Single-Family Home","lagos-sterling-greenbay-apt7":"Sterling Cooperative Estate – Apartment 7","lagos-ibudo-wura-house63":"Ibudo Wura – House 63","pahrump-nv-232":"Pahrump, Nevada","apache-az-464":"Apache County, Arizona (Arizona Park Estates Unit IV)","navajo-az-10":"Navajo County, Arizona","elko-nv-10a-1":"Elko County, Nevada (Parcel 007-12Q-011)","elko-nv-10a-2":"Elko County, Nevada (Parcel 010-81H-024)","iron-ut-113":"Garden Valley Ranchos Lot 1883 Unit 5, Beryl, UT 84714","modena-ut-112":"Lot 3872 Garden Valley Ranchos #Unit 5, Modena, UT 84753 - Garden Valley Ranchos","valencia-nm-rge-1":"Valencia County, NM (Rio Grande Estates)","valencia-nm-rancho-215":"Valencia County, NM (Rancho Rio Grande)"})){
+    const state=await env.HOA_MONITOR_KV.get('monitor:milestones:'+id,'json');
+    const plan={...loans[id],...state};
+    const target=payoffMonth(plan);
+    if(!target)continue;
+    const remaining=12*(Number(target.slice(0,4))-Number(month.slice(0,4)))+Number(target.slice(5))-Number(month.slice(5));
+    if(plan.paidOn){
+     if(plan.deedOn&&plan.taxOn)continue;
+     const todo=[!plan.deedOn&&'deed recording',!plan.taxOn&&'tax responsibility'].filter(Boolean);
+     await deliver(env,'ownership:'+id+':'+month,{subject:name+' | Confirm ownership records',text:'Payoff recorded. Please confirm '+todo.join(' and ')+' in the finance dashboard.'},now);
+    }else if(remaining<=1){
+     await deliver(env,'payoff:'+id+':'+month,{subject:name+' | Review payoff estimate',text:'Estimated payoff month '+target+'. Check the lender statement, then update your balance or mark the loan paid off in Finance.'},now);
+    }
+   }
+  }catch{failed++;}
   for(const {kind,propertyId} of expected) {
     try {
       const snapshot=await env.HOA_MONITOR_KV.get(snapshotKey(kind,propertyId),'json');
