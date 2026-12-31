@@ -635,9 +635,15 @@ async function accessFetch(path, opts = {}) {
 ======================= */
 function trackEvent(eventType, data = {}) {
   try {
+    // The public email handler reads top-level fields. Keep analytics data intact.
+    const listing = eventType === "view_land" || eventType === "view_rental";
+    const label = eventType === "view_land"
+      ? ["Land", data.name, data.acres != null ? data.acres + " acres" : "", data.parcelId ? "APN " + data.parcelId : ""]
+      : ["Rental", data.name, data.status];
     const payload = JSON.stringify({
       eventType,
-      path: location.pathname,
+      ...(listing ? { id: data.id, name: label.filter(Boolean).join(" | ") } : {}),
+      path: listing ? location.pathname + "?id=" + encodeURIComponent(data.id) : location.pathname,
       property: window.PROPERTY_ID || null,
       propertyName: window.PROPERTY_NAME || null,
       propertyType: window.PROPERTY_TYPE || null,
@@ -661,11 +667,10 @@ function trackEvent(eventType, data = {}) {
 
     // Best for unload/navigation
     if (navigator.sendBeacon) {
-      navigator.sendBeacon(
+      if (navigator.sendBeacon(
         url,
         new Blob([payload], { type: "application/json" })
-      );
-      return;
+      )) return;
     }
 
     // Fallback
@@ -1817,19 +1822,7 @@ function renderPropertiesPage(avail) {
           <div style="opacity:.75;font-size:12px;margin-top:6px;">Map</div>
         </div>
       `;
-     const overlay = card.querySelector(".propertyOverlayLink");
-if (overlay) {
-  overlay.addEventListener("click", () => {
-    trackEvent("view_rental", {
-      id: p.id,
-      name: p.name,
-      state: p.state,
-      county: p.county,
-      country: p.country,
-      status: available ? "available" : "rented"
-    });
-  });
-}
+
       // media area
       const media = qs(".media", card);
       if (carousel) {
@@ -1918,6 +1911,7 @@ if (!sessionStorage.getItem(viewKey)) {
   trackEvent("view_rental", {
   id: p.id,
   name: p.name,
+  status: available ? "Available" : "Rented",
   state: p.state,
   county: p.county,
   country: p.country
@@ -2248,19 +2242,7 @@ card.innerHTML = `
     </div>
   </div>
 `;
-const overlay = card.querySelector(".propertyOverlayLink");
-if (overlay) {
-  overlay.addEventListener("click", () => {
-    trackEvent("view_land", {
-  id: l.id,
-  name: l.name,
-  county: l.county,
-  state: l.state,
-  acres: l.acres,
-  parcelId: l.parcelId
-   });
-  });
-}
+
       const media = qs(".media", card);
       media.appendChild(img);
 
@@ -2753,7 +2735,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     mapboxgl.accessToken = CFG.MAPBOX_TOKEN;
   }
 
-  const who = await loadWhoAmI();
+
   const availability = await fetchAvailability();
 
   const onAdminPage =
@@ -2762,6 +2744,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     !!document.querySelector("#adminKPI") ||
     !!document.querySelector("#adminHeatmap");
 
+  const who = onAdminPage ? await loadWhoAmI() : null;
   if (who?.isAdmin === true && onAdminPage) {
     document.body.classList.add("admin");
     initAdminSidebar();
