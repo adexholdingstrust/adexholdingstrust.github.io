@@ -44,6 +44,7 @@ form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:s
 form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
 const v=await api('/versions',form);
 console.log('Staged revision',v.id);
+await new Promise(resolve=>setTimeout(resolve,4000));
 const details=await api('/versions/'+v.id);
 const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
 if(names(details.resources.bindings)!==names(settings.bindings))throw Error('Bindings changed');
