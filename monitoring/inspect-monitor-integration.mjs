@@ -15,12 +15,6 @@ console.log(JSON.stringify({zoneAccess:matching.map(z=>({id:z.id,name:z.name})),
 if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers/routes`);console.log(JSON.stringify({routes:Array.isArray(routes)?routes.map(r=>({pattern:r.pattern,script:r.script})):{httpStatus:routes.httpStatus||null}}));}
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
-if(production.ok){const source=await production.text();const code=await new Response(source,{headers:{'content-type':production.headers.get('content-type')}}).formData().then(f=>f.get('worker.js')).then(v=>typeof v==='string'?v:v.text());
-const shape=s=>s.replace(/[^a-zA-Z0-9_.]/g,' ').trim().split(/\s+/).filter(s=>s.length<26).join(' ');
-const e=code.indexOf('export default {'), s=code.indexOf('async function scheduled(');
-console.log('Handler shape',shape(code.slice(e,e+500)),shape(code.slice(s,s+350)),code.match(/.{0,10}scheduled.{0,28}/g)?.slice(-6));
-console.log('Safe routes',/if\s*\(url\.pathname\s*===?\s*["']\\?\/admin\/events/.test(code),code.indexOf('/admin/events'),code.lastIndexOf('/admin/events'),code.indexOf('await writeEvent(env, event)',code.lastIndexOf('track-public')),code.lastIndexOf('track-public'));
-const pos=code.indexOf('function sendEmailAlert(');
-console.log('Delivery conditions',shape(code.slice(pos+900,pos+1350)));const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
+if(production.ok){const source=await production.text();const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
