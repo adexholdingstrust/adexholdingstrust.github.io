@@ -36,27 +36,3 @@ console.log('Verified deployed revision, summary bindings and schedule');
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
-
-const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
-const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
-const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
-assert.ok(ns);
-const kv=async (key,method='GET',body,query='')=>{
- const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok)throw Error('Storage '+r.status);
- return r.text();
-};
-const temp='monitor:setup:loan-v2';
-
-import {privateDecrypt} from 'node:crypto';
-const data=JSON.parse(privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('RFXlEGIfgZ1Y6gwWe17Hn6jVcKB40s8tzAhC84HeEZ5hSVYTvlO4LyFUCsB4J//jU5EDnj8RW4kTU+1wTQxcZjEC2bSXO/sIyz5vphO3JtEGdHGOYm5ir8fZ0jMDsr5nWa7dTUMcgXNdW0j52SjFQuQZpzSctC0njReTqJiJbWMwc6hxpqV80lvSB/y9qeQWG4kGC7EwbgwgLUNNSqURRg0fIHqC7IPOhuE/oRcjayXcZ53UfBcHKjOM2n5BFSRr8VOFE00y+LSc/q1FVJRmr9GUcoemG85mTNIVYxZyO+pOj+vcPviBEQub1bGpGmnypEUZIAxdG4WOyJOOfWlmhnU/NVaw66sHxOlS1t8ES8U2S8xuI9Fodg09AENhAhT0gXfccJE9KUobbS8QVySxh5Q5dZAZHiVzua0lIg/Otf5Ns5VB6vA483Pc87Jeg5ceUjftF2ENqvXc+s8pQpHmgY1KWckjbc58728et4FF6H2c/A28/ZRESBnyb/GDbV+v','base64')).toString());
-const records={};
-for(const [id,principal,monthly,apr,fee,asOf,approximate=false] of data){
- assert.ok(principal>=0&&monthly>0);
- records[id]={principal,monthly,apr,fee,asOf,approximate};
-}
-const key='monitor:loan-baseline:v1';
-await kv(key,'PUT',JSON.stringify(records));
-if(await kv(key)!==JSON.stringify(records))throw Error('Readback failed');
-await kv(temp,'DELETE');
-console.log('Verified loan baseline count',data.length);
