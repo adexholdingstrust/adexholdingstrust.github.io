@@ -3,6 +3,95 @@
 ========================================================= */
 "use strict";
 
+const visitTracker = (function visitorTracker(){
+  const allowed=['/','/index.html','/properties.html','/lands.html','/property.html','/land.html','/contact.html','/about.html','/tenant-portal.html','/tenant-faq.html','/privacy.html','/careers-vendors.html'];
+  const idKey='adex.visitor.v1', optKey='adex.noAnalytics', limit=1800000;
+  let state, page, active=0, last=Date.now(), input=last, sent=0;
+  const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
+  const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+  const off=()=>navigator.globalPrivacyControl===true||read(optKey)==='1';
+  const enabled=()=>allowed.includes(location.pathname)&&!off();
+  const uuid=()=>crypto.randomUUID();
+  const clean=v=>v && /^[a-z0-9_-]{1,48}$/i.test(v)&&!/\d{7}/.test(v)?v:'';
+  function source(){
+    const u=new URL(location.href), tag=clean(u.searchParams.get('utm_source'));
+    let h='';
+    try{h=new URL(document.referrer).hostname}catch{}
+    if (tag) return [tag,clean(u.searchParams.get('utm_medium')),clean(u.searchParams.get('utm_campaign'))].filter(Boolean).join(' / ');
+    if(!h)return 'Direct or unavailable';
+    if(/(^|\.)adexholdings\.com$/.test(h))return 'Internal navigation';
+    return h.replace(/^www\./,'').slice(0,100);
+  }
+  function identity(now){
+    let old=state;
+    try{old=JSON.parse(read(idKey))||state}catch{}
+    if(!old||now>=old.expires||!Number.isFinite(old.expires))old={id:uuid(),expires:now+30*86400000};
+    if(!old.session||now-old.last>=limit||now<old.last-10000){
+      old.session=uuid();old.source=source();
+    }
+    old.last=now;state=old;save(idKey,JSON.stringify(old));
+    return {id:old.id,session:old.session,source:old.source};
+  }
+  function meta(type,data){
+    if(!enabled())return;
+    const now=Date.now(), info=identity(now);
+    if(!data.map && ['page_view','view_land','view_rental'].includes(type)){
+      page={type,id:data.id,token:uuid()};last=input=now;active=sent=0;
+    }
+    return {...info,token:page?.token||uuid()};
+  }
+  function tick(force=false){
+    const now=Date.now();
+    if(!page||!enabled()){last=now;return}
+    if(focused)active+=Math.max(0,Math.min(now,input+60000,last+60000)-last);
+    last=now;
+    if(active-sent<(force?250:30000))return;
+    if((state&&now-state.last>=limit)||!state)return;
+    const payload={...identity(now),token:page.token,type:page.type,idOfListing:page.id,path:location.pathname,ms:Math.floor(active)};
+    sent=active;
+    try{
+      const body=JSON.stringify(payload);
+      if(!navigator.sendBeacon?.('/api/visit-time',new Blob([body],{type:'application/json'})))
+        fetch('/api/visit-time',{method:'POST',body,keepalive:true}).catch(()=>{});
+    }catch{}
+  }
+  let focused=document.hasFocus()&&!document.hidden;
+  function resume(){
+    if(!enabled())return;
+    tick();
+    const now=Date.now();
+    if(page&&state&&(now-state.last>=limit||now>=state.expires)){
+      const old=page;
+      trackEvent(old.type,{id:old.id,resumed:true});
+    }
+    focused=document.hasFocus()&&!document.hidden;
+    input=last=now;
+  }
+  function pause(){tick(true);focused=false}
+  function setup(){
+    const toggle=document.getElementById('visitorChoice');
+    if(toggle){
+      if(navigator.globalPrivacyControl)document.getElementById("choiceStatus").textContent="Global Privacy Control is on. Visitor analytics are disabled.";
+      toggle.checked=off();toggle.disabled=navigator.globalPrivacyControl===true;
+      toggle.addEventListener('change',()=>{
+        save(optKey,toggle.checked?'1':'0');
+        if(toggle.checked){try{localStorage.removeItem(idKey)}catch{} state=page=null}
+        document.getElementById('choiceStatus').textContent=toggle.checked?'Visitor analytics are off in this browser.':'Visitor analytics will resume on your next page.';
+      });
+    }
+  }
+  window.addEventListener('storage',event=>{if(event.key===optKey||event.key===null){page=state=null}});
+  document.addEventListener('DOMContentLoaded',setup);
+  if(allowed.includes(location.pathname)){
+    for(const name of ['pointerdown','keydown','scroll','touchstart','focus','pageshow'])window.addEventListener(name,resume,{passive:true});
+    window.addEventListener('blur',pause);
+    window.addEventListener('pagehide',pause);
+    document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+    setInterval(()=>tick(),5000);
+  }
+  return {meta,enabled,off};
+})();
+
 const CFG = {
   WORKER_BASE: "/api",
 
@@ -356,6 +445,7 @@ const coords = extractCoords(l.geo.geometry);
 ================================ */
 
 window.addEventListener("pagehide", () => {
+  if (!visitTracker.enabled()) return;
   try {
     navigator.sendBeacon(
       "/api/track-public",
@@ -637,6 +727,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 
 function trackEvent(eventType, data = {}) {
   try {
+    if (!visitTracker.enabled() && !document.body.classList.contains("admin")) return;
     // The public email handler reads top-level fields. Keep analytics data intact.
     const listing = eventType === "view_land" || eventType === "view_rental";
     const label = eventType === "view_land"
@@ -644,12 +735,13 @@ function trackEvent(eventType, data = {}) {
       : ["Rental", data.name, data.status];
     const payload = JSON.stringify({
       eventType,
+      journey: visitTracker.meta(eventType, data),
       ...(listing ? { id: data.id, name: label.filter(Boolean).join(" | ") } : {}),
       path: listing ? location.pathname + "?id=" + encodeURIComponent(data.id) : location.pathname,
       property: window.PROPERTY_ID || null,
       propertyName: window.PROPERTY_NAME || null,
       propertyType: window.PROPERTY_TYPE || null,
-      referrer: document.referrer || null,
+      referrer: document.referrer ? new URL(document.referrer).origin : null,
       userAgent: navigator.userAgent,
       language: navigator.language,
       screen: {
@@ -686,57 +778,6 @@ function trackEvent(eventType, data = {}) {
     // fail silently
   }
 }
-function initPerPropertyDwellTracking() {
-  // Only on property/land detail pages
-  const isProperty = !!qs("#propertyDetail");
-  const isLand = !!qs("#landTitle");
-
-  if (!isProperty && !isLand) return;
-
-  const params = new URLSearchParams(location.search);
-  const id = params.get("id");
-  if (!id) return;
-
-  const kind = isProperty ? "rental" : "land";
-  const key = `dwell:${kind}:${id}:${Date.now()}`;
-  const start = Date.now();
-
-  let reported = false;
-  const flush = (reason) => {
-    if (reported) return;
-    const ms = Date.now() - start;
-    if (ms < ADMIN_ANALYTICS_CFG.DWELL_MIN_MS) return;
-
-    reported = true;
-    trackEvent("dwell", {
-      kind,
-      id,
-      ms,
-      reason: reason || "unknown",
-      path: location.pathname
-    });
-  };
-
-  // Flush on hide/unload
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) flush("hidden");
-  });
-
-  window.addEventListener("pagehide", () => flush("pagehide"));
-  window.addEventListener("beforeunload", () => flush("unload"));
-
-  // Optional: heartbeat (helps when tabs stay open)
-  setInterval(() => {
-    if (document.hidden) return;
-    const ms = Date.now() - start;
-    // emit heartbeat-style dwell updates every 60s (optional)
-    // trackEvent("dwell_ping", { kind, id, ms });
-  }, 60000);
-}
-/* =======================
-   AVAILABILITY
-======================= */
-
 async function fetchAvailability() {
   try {
     const res = await accessFetch("/availability", { silent: true });
@@ -1008,11 +1049,11 @@ async function renderDwellTable() {
 
   try {
     const days = qs("#dwellWindow")?.value || "";
-    const events = await fetchAdminEventsForAnalytics(days);
-
-    // dwell events you emitted: eventType === "dwell"
-    const dwell = events.filter(e => (e.eventType || e.type) === "dwell");
-
+    const res = await fetch('/api/admin/events?report=visits',{cache:'no-store',redirect:'error'});
+    if (!res.ok) throw Error('Admin sign-in required');
+    const {visits} = await res.json();
+    const dwell = visits.flatMap(v=>v.events).filter(e=>e.kind.endsWith('viewed') && e.ms && Date.now()-e.t < Number(days||30)*86400000)
+      .map(e=>({data:{id:e.label,ms:e.ms},ts:new Date(e.t).toISOString()}));
     const byProp = new Map();
     for (const e of dwell) {
       const d = e.data || {};
@@ -1031,7 +1072,7 @@ async function renderDwellTable() {
 
     tbody.innerHTML = rows.length ? rows.map(r => `
       <tr>
-        <td>${escapeHtml(propertyLabel(r.pid))}</td>
+        <td>${escapeHtml(r.pid)}</td>
         <td>${escapeHtml(msToHuman(r.avg))}</td>
         <td>${escapeHtml(msToHuman(r.med))}</td>
         <td>${escapeHtml(String(r.n))}</td>
@@ -2744,8 +2785,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bindPropertyEditorSave();
   }
 
-  if (!onAdminPage && !sessionStorage.getItem("pv:" + location.pathname)) {
-    sessionStorage.setItem("pv:" + location.pathname, "1");
+  if (!onAdminPage && !["/land.html","/property.html"].includes(location.pathname)) {
     trackEvent("page_view", { auth: !!who });
   }
 
@@ -2773,7 +2813,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   bindDwellAndFunnelUI();
   renderDwellTable();
   renderFunnel();
-  initPerPropertyDwellTracking();  
+  
   setupLazy();
   resizeEmbeds();
 });
