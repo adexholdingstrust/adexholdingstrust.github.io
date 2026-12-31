@@ -13,3 +13,11 @@ test('Both Lancaster bills are parcel and fiscal-year specific and never payment
   b.annualAssessment=199;assert.equal(await billSchedule(env,propertyId,now),null);
  }
 });
+import {transferReview} from './lancaster.js';
+test('Estimated transfer prompts follow-up without changing the payer',()=>{
+ const p={number:1,target:'2030-03',payer:'seller'};
+ assert.equal(transferReview(p,new Date('2030-01-20T12:00Z')),null);
+ assert.match(transferReview(p,new Date('2030-02-01T12:00Z')).subject,/Prepare/);
+ assert.match(transferReview(p,new Date('2030-04-01T12:00Z')).subject,/Confirm/);
+ assert.equal(p.payer,'seller');
+});

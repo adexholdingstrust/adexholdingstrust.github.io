@@ -1,4 +1,4 @@
-import {billSchedule,billNotice} from './lancaster.js';
+import {billSchedule,billNotice,acquisitionPlans,transferReview} from './lancaster.js';
 /* Isolated monitoring service. No finance KV binding and no payment initiation. */
 import registry from '../monitoring/county-tax-registry.json' with {type:'json'};
 import {HOA_ALERT_RECIPIENTS} from '../monitoring/hoa-rules.js';
@@ -112,10 +112,19 @@ export async function processSnapshot(env,snapshot,now=new Date(),previous=null)
 export async function runScheduled(env,now=new Date()) {
   if(!env.HOA_MONITOR_KV)throw Error('Monitoring storage missing');
   const expected=[...Object.keys(HOA_PROPERTIES).map(propertyId=>({kind:'hoa',propertyId})),...registry.properties.map(p=>({kind:'tax',propertyId:p.propertyId}))];
+  const plans=await acquisitionPlans(env).catch(()=>({}));
   let checked=0,failed=0,missing=0;const missingRecords=[];
   for(const {kind,propertyId} of expected) {
     try {
       const snapshot=await env.HOA_MONITOR_KV.get(snapshotKey(kind,propertyId),'json');
+      if(plans[propertyId]){
+        const review=transferReview(plans[propertyId],now);
+        if(review)await deliver(env,'transfer:'+propertyId+':'+review.month,{subject:review.subject,text:review.text},now);
+        const bill=await billSchedule(env,propertyId,now);
+        if(bill)await deliver(env,['seller-proof',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),billNotice(bill),now);
+        else await deliver(env,'seller-bill:'+propertyId+':'+localDate(now,'America/Los_Angeles').slice(0,7),{subject:'Lancaster '+plans[propertyId].number+' | Request updated tax bill',text:'Ask the seller for the new annual bill and payment receipts. Confirm payoff and transfer status before changing tax responsibility.'},now);
+        checked++;continue;
+      }
       if(snapshot)await processSnapshot(env,snapshot,now);
       else {
         const bill=await billSchedule(env,propertyId,now);

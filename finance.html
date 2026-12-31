@@ -494,6 +494,13 @@ tr {
 <!-- HOA MONITORING NAVIGATION -->
 <div class="card" style="margin-bottom:18px"><div class="cardBody" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><strong>HOA Payment Monitoring</strong><div style="font-size:13px;opacity:.75;margin-top:4px">Review assessments, contacts and payment-verification readiness.</div></div><a href="/hoa-monitor.html" style="display:inline-block;padding:11px 16px;border:1px solid #5b9de4;border-radius:10px;color:inherit;text-decoration:none;font-weight:700">Open HOA Dashboard →</a></div></div>
 
+<section class="card" aria-labelledby="acquisitionTitle">
+<div class="cardHead"><span id="acquisitionTitle">Property acquisition status</span></div>
+<div class="cardBody">
+<p>Both Lancaster purchases are seller-financed. The seller pays property taxes until payoff. County bills are displayed for reference and excluded from Adex expenses.</p>
+<div id="acquisitionPlans" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px"></div>
+<p style="font-size:13px">Select Refresh live data below for private payoff estimates. Confirm the final statement, deed recording and tax responsibility before switching to direct payments.</p>
+</div></section>
 <!-- PRIVATE LIVE MONITORING -->
 <div class="card">
   <div class="cardHead"><span>Live HOA &amp; Tax Monitoring</span><button id="monitorRefresh" type="button">Refresh live data</button></div>
@@ -581,8 +588,8 @@ tr {
 
 <dialog id="propertyModal" aria-labelledby="modalTitle"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="modalTitle"></h2><div id="modalContent"></div></dialog>
 <script src="/assets/financials.js?v=private1"></script>
-<script src="/finance-live.js?v=cycles1"></script>
-<script src="/finance.js?v=private3"></script>
+<script src="/finance-live.js?v=acquisition1"></script>
+<script src="/finance.js?v=acquisition1"></script>
 
 </body>
 </html>

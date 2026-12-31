@@ -1,4 +1,4 @@
-import {billSchedule} from './lancaster.js';
+import {billSchedule,acquisitionPlans} from './lancaster.js';
 import registry from '../monitoring/county-tax-registry.json' with {type:'json'};
 import {HOA_PROPERTIES,evaluateSnapshot,reconcileOxford} from './snapshots.js';
 export const FINANCE_ORIGIN='https://adexholdings.com';
@@ -33,6 +33,8 @@ export async function financeSummary(env,now=new Date()) {
   if(result.monitoringMode)record.monitoringMode=result.monitoringMode;
   records.push(record);
  }
+ const plans=await acquisitionPlans(env).catch(()=>({}));
+ for(const record of records)if(plans[record.propertyId])record.acquisition=plans[record.propertyId];
  return {schemaVersion:1,generatedAt:now.toISOString(),records};
 }
 export async function financeAccess(ctx,env) {

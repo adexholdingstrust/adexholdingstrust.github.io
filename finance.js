@@ -104,6 +104,32 @@ function formatHOAEmail(email) {
 }
 
 /* County tax actuals are annual; finance KV values remain untouched. */
+const acquisitionIds=['lancaster-ca-210','lancaster-ca-253'];
+function renderAcquisitions(summary){
+ const root=document.getElementById('acquisitionPlans');
+ if(!root)return;
+ root.replaceChildren();
+ for(const id of acquisitionIds){
+  const record=summary?.records.find(r=>r.propertyId===id);
+  const plan=record?.acquisition;
+  const panel=document.createElement('article');
+  panel.style.cssText='border:1px solid #8093a555;border-radius:12px;padding:18px;border-top:3px solid #bc9656';
+  const line=(value,style='')=>{const p=document.createElement('div');p.style.cssText='line-height:1.6;'+style;p.textContent=value;panel.appendChild(p);};
+  line('LANCASTER '+(plan?.number||acquisitionIds.indexOf(id)+1)+' · PARCEL '+id.slice(-3),'font-size:12px;letter-spacing:1px;font-weight:700');
+  const target=plan?new Date(plan.target+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'}):null;
+  line(target?'Estimated payoff · '+target:'Payoff pending','font-size:19px;font-weight:700;margin:8px 0');
+  const payment=Number(FINANCIALS[id]?.mortgage);
+  line(payment>0?'Monthly payment on file · '+usd(payment):'Monthly payment unavailable');
+  line('Adex property tax · '+usd(0)+' until payoff');
+  line(record?.paymentConfirmed?'County payment confirmed':'Request tax receipts from the seller.');
+  if(plan){
+   const now=new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+   const left=(Number(plan.target.slice(0,4))-Number(now.slice(0,4)))*12+Number(plan.target.slice(5))-Number(now.slice(5,7));
+   line(left>0?left+' calendar month'+(left===1?'':'s')+' to target':'Confirm payoff and deed status','font-weight:600;margin-top:8px');
+  }
+  root.appendChild(panel);
+ }
+}
 let COUNTY_TAX_ACTUALS = new Map();
 let HOA_ASSESSMENT_ACTUALS = new Map();
 async function loadCountyTaxActuals() {
@@ -134,6 +160,7 @@ let LIVE_HOA_ACTUALS=new Map();
 let LIVE_TAX_ACTUALS=new Map();
 function monitorMonth(month){return month||getActiveMonth()||new Date().toISOString().slice(0,7);}
 function applyLiveMonitorSummary(summary){
+  renderAcquisitions(summary);
   LIVE_HOA_ACTUALS=new Map();LIVE_TAX_ACTUALS=new Map();
   for(const r of summary.records){if(!r.fresh)continue;
     if(r.kind==='hoa'&&Number.isFinite(r.monthlyAssessment)&&r.dueDate)LIVE_HOA_ACTUALS.set(r.financeId,{value:r.monthlyAssessment,month:r.dueDate.slice(0,7),observedAt:r.observedAt});
@@ -148,6 +175,7 @@ function monthlyHOAFor(property,record,month) {
     ? HOA_ASSESSMENT_ACTUALS.get(property.id) : num(record.hoa);
 }
 function annualTaxFor(property, record,month) {
+  if(acquisitionIds.includes(property?.id))return 0;
   const live=LIVE_TAX_ACTUALS.get(property?.id),period=monitorMonth(month);
   if(live&&(!live.observedAt||Date.now()-Date.parse(live.observedAt)<=48*3600000)){const years=live.taxYear.split('/');if(years.length===1?period.slice(0,4)===years[0]:period>=years[0]+'-07'&&period<=years[1]+'-06')return live.value;}
   return COUNTY_TAX_ACTUALS.has(property?.id)
@@ -424,7 +452,7 @@ function computeAnnualPL(property, record = {}) {
 
   const maintenanceAnnual = annualize(record.maintenance, "year");
 
-  const taxAnnual =
+  const taxAnnual = acquisitionIds.includes(property?.id)?0:
     annualize(record.tax, "year") ||
     annualize(property.Taxes?.amount, property.Taxes?.period);
 
@@ -648,7 +676,7 @@ const stressDisplay =
   <td>${usd(mortgageVal)}</td>
   <td>${usd(hoaVal)}</td>
   <td>${usd(maintVal)}</td>
-  <td>${usd(taxVal)}</td>
+  <td>${acquisitionIds.includes(p.id)?"Seller pays":usd(taxVal)}</td>
   <td>${usd(expensesVal)}</td>
   <td class="${netVal >= 0 ? "pos" : "neg"}">${usd(netVal)}</td>
   <td class="${annualNetVal >= 0 ? "pos" : "neg"}">${usd(annualNetVal)}</td>
@@ -947,6 +975,7 @@ async function initFinance() {
 
     await loadFinancials();
     await loadCountyTaxActuals();
+    renderAcquisitions();
     await loadHOAAssessments();
     window.AdexMonitor?.mount(applyLiveMonitorSummary);
 

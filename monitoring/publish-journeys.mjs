@@ -34,24 +34,3 @@ for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.b
 console.log('Verified deployed revision, summary bindings and schedule');
 
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
-
-const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
-const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
-const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
-assert.ok(ns);
-const kv=async (key,method='GET',body,query='')=>{
- const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok)throw Error('Storage '+r.status);
- return r.text();
-};
-const temp='monitor:setup:acquisition-v1';
-
-import {privateDecrypt} from 'node:crypto';
-const data=privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('DxrbmOmCwDs1Thw+rUspUsb6VYzXnXy+IaVo8yCgJoEXg5NxOL8Bxobow/ACTOMGS3ZrESYBxzdM5pEFoApOBcX3khO3d/e+lcdH3kZI4XuAjdvtBoBqGryYuHeVfze82JG98VeNdt2rrK3y78AD6CHbWpqaK1QLeTxHSeqdEugSCbDKld/HtfccbWXYViQ+yudBNOqU5VnQ0zeMLzwIB1Y/0Ysy8Vz4NNhEezIqSeZuoSU18lUysUtaGCi5J4sNfrTPcfSt3HiYlxoKkz71Dfdww8JjmzJpU7fMcmfV2jsyOEh/7gTYu0op94qtFl3sfGRZlbsuaPz9aJUbqKHmPHi1JDrNc+qBmJXqx/WKnqMxHZL0iVsrGZo1ryuAkBNvEj1m5Rs8Ywyzi5MLYMLjtCMp1QSmjDu2PhITALJz2nU+sIiTibymSInnq3tvaVjiXCQzqB3svkYDH7/KvD/irkFs1XtURmcvLUUEHyfUMrGoEmHa7lNzFWdA9z14Zn86','base64')).toString();
-const plans=JSON.parse(data);
-assert.ok(Object.keys(plans).length===2&&['lancaster-ca-210','lancaster-ca-253'].every(id=>plans[id]?.payer==='seller'));
-const key='monitor:acquisition:v1';
-await kv(key,'PUT',data);
-if(await kv(key)!==data)throw Error('Settings check failed');
-await kv(temp,'DELETE');
-console.log('Verified private acquisition settings');
