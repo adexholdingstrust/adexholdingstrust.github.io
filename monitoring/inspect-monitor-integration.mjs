@@ -16,12 +16,18 @@ if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
 if(production.ok){const source=await production.text();
-// Report only known event/field identifiers used near public notification code.
-const known=/\b(?:view_land|view_rental|page_view|lands_filter|properties_filter|propertyId|propertyType|propertyName|property|name|data|id|path|referrer|userAgent|eventType|body|payload|event|evt|type|land|rental|Unknown)\b/g;
-for(const match of source.matchAll(/Adex Public View|Public Property View|view_land|view_rental|track-public/g)){
- const lines=source.slice(Math.max(0,match.index-520),match.index+480).split('\n');
- console.log('Public alert fields',match[0],lines.map(line=>(line.match(known)||[]).join('.')).filter(Boolean).join(' '));
-}
+const at=source.indexOf('Adex Public View');
+const block=source.slice(at-1900,at+1100);
+const handler=source.lastIndexOf('track-public',at);
+console.log('Notification structure',JSON.stringify({
+ format:production.headers.get('content-type').split(';')[0],
+ modules:source.match(/filename="[\w./-]+"/g)?.length,
+ distance:at-handler, count:source.split('Adex Public View').length-1,
+ calls:[...new Set(block.match(/\b(?:send|notify|log|track|save|handle|record|write|store|queue|insert|build|format|sanitize|escape|is|public|push|append|waitUntil|json)\w*(?=\()/gi))],
+ fields:[...new Set(block.match(/\b(?:body|event|data|request|env|payload)\.[a-zA-Z0-9_.]+/g))],
+ vars:[...block.matchAll(/\b(?:let|const|function)\s+(\w+)/g)].map(m=>m[1]),
+ markers:[...block.matchAll(/view_land|view_rental|track-public|if\s*\(|return |await |subject:|html:|text:|Adex Public View|Public Property View|catch\s*[\{\(]/g)].map(m=>[m[0],m.index-1900])
+}));
 const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
