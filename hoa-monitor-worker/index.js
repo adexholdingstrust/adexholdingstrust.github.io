@@ -1,3 +1,4 @@
+import {monthlyPrincipal} from './monthly-principal.js';
 import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
 import {billSchedule,billNotice,payoffMonth,acquisitionPlans,transferReview} from './lancaster.js';
 /* Isolated monitoring service. No finance KV binding and no payment initiation. */
@@ -114,7 +115,8 @@ export async function runScheduled(env,now=new Date()) {
   if(!env.HOA_MONITOR_KV)throw Error('Monitoring storage missing');
   const expected=[...Object.keys(HOA_PROPERTIES).map(propertyId=>({kind:'hoa',propertyId})),...registry.properties.map(p=>({kind:'tax',propertyId:p.propertyId}))];
   const plans=await acquisitionPlans(env,now).catch(()=>({}));
-  let checked=0,failed=0,missing=0;const missingRecords=[];
+  let checked=0,failed=0,missing=0;
+  try{await monthlyPrincipal(env,now,deliver);}catch{failed++;}const missingRecords=[];
   try{
    const loans=await env.HOA_MONITOR_KV.get('monitor:loan-baseline:v1','json')||{};
    const month=localDate(now,'America/Los_Angeles').slice(0,7);
