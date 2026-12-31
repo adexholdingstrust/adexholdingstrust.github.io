@@ -2,7 +2,7 @@ name: Public portfolio checks
 on:
   workflow_dispatch:
   push:
-    paths: ['*.html','assets/public.*','monitoring/check-public.py','.github/workflows/check-public.yml']
+    paths: ['portal/*.mjs','assets/vault.*','assets/workspace.css','monitoring/check-workspace.py','*.html','assets/public.*','monitoring/check-public.py','.github/workflows/check-public.yml']
 permissions:
   contents: read
 jobs:
@@ -15,3 +15,8 @@ jobs:
           persist-credentials: false
       - run: pip install playwright
       - run: python monitoring/check-public.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test portal/*.test.mjs
+      - run: python monitoring/check-workspace.py
