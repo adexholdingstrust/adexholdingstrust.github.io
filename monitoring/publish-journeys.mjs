@@ -34,3 +34,25 @@ for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.b
 console.log('Verified deployed revision, summary bindings and schedule');
 
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
+
+const marker='if(url.searchParams.get("view")==="tax-snapshots")return Response.json(';
+const part=src.split(marker)[1]?.split(',{headers:{"Cache-Control":"private, no-store"')[0];
+assert.ok(part);
+const bills=JSON.parse(part).properties.filter(p=>['lancaster-ca-210','lancaster-ca-253'].includes(p.propertyId));
+assert.equal(new Set(bills.map(p=>p.propertyId)).size,2);
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'};
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const writes=bills.map(({propertyId,taxBillDetails:b})=>{
+ const items=b.installments;
+ assert.ok(b.taxYear==='2026/2027'&&b.verifiedOn==='2026-10-23'&&items.length===2&&items.every(i=>i.amount>0)&&Math.round(b.annualAssessment*100)===items.reduce((a,i)=>a+Math.round(i.amount*100),0));
+ return {key:'monitor:bill:'+propertyId+':2026',value:JSON.stringify({propertyId,taxYear:b.taxYear,verifiedOn:b.verifiedOn,annualAssessment:b.annualAssessment,priorWarning:!!b.priorYearDelinquencyWarning,installments:items.map(({dueDate,amount,delinquentAfter})=>({dueDate,amount,delinquentAfter}))})};
+});
+const res=await fetch(base+'/'+ns.id+'/bulk',{method:'PUT',headers,body:JSON.stringify(writes)});
+if(!res.ok||!(await res.json()).success) throw Error('Private bill write HTTP '+res.status);
+for(const w of writes){
+ const read=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(w.key),{headers});
+ if(!read.ok||await read.text()!==w.value)throw Error('Bill readback failed');
+}
+console.log('Verified both private Lancaster bill schedules');
