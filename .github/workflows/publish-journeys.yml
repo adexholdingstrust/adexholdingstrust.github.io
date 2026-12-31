@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test monitoring/journeys.test.mjs portal/vault.test.mjs
+      - run: node --test monitoring/acquisition.test.mjs monitoring/journeys.test.mjs portal/vault.test.mjs
       - name: Verify active revision, access bindings and summary schedule
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}

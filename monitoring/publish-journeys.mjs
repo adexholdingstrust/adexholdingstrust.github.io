@@ -35,8 +35,34 @@ console.log('Verified deployed revision, summary bindings and schedule');
 
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
-const start=src.indexOf('if (url.pathname === "/finance-api/financials"');
-const at=src.indexOf('if(url.searchParams.get("view")==="hoa-snapshots")',start);
-assert.ok(start>0&&at>start&&at-start<320);
-console.log('Route shape',src.slice(start,at).replace(/\s+/g,' ').replace(/[a-zA-Z0-9_.-]{24,}/g,'…'));
-console.log('Handler',src.match(/async fetch\s*\([^)]*\)/)?.[0],previous);
+import {acquisitionRequest} from './acquisition.mjs';
+import {spawnSync} from 'node:child_process';
+assert.equal(previous,'3e3ef822-82e8-4bc5-815d-4962408a1d78');
+const at=src.indexOf('if (url.pathname === "/finance-api/financials" && request.method === "GET")');
+assert.ok(at>0&&!src.includes('acquisitionRequest'));
+const code=src.slice(0,at)+`if(url.pathname==="/finance-api/financials" && url.searchParams.get("view")==="acquisition"){
+ const access=requireAccessIdentity(request,env,cors);
+ if(!access.ok)return access.res;
+ return acquisitionRequest(request,env.ACQUISITION_STORE);
+}
+`+src.slice(at)+'\n'+acquisitionRequest.toString()+'\n';
+assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const bindings=settings.bindings.map(({name})=>({type:'inherit',name}));
+bindings.push({name:'ACQUISITION_STORE',type:'kv_namespace',namespace_id:ns.id});
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings,annotations:{'workers/message':'Access-protected acquisition milestones'}}));
+form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
+const v=await api('/versions',form);
+await new Promise(r=>setTimeout(r,5000));
+const details=await api('/versions/'+v.id);
+const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
+assert.equal(names(details.resources.bindings),names([...settings.bindings,bindings.at(-1)]));
+assert.equal(await current(),previous);
+if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
+await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
+assert.equal(await current(),v.id);
+console.log('Verified acquisition',hash(code),v.id);

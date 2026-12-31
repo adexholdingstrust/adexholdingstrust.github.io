@@ -1,0 +1,25 @@
+import {acquisitionRequest} from './acquisition.mjs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+test('Private parcel milestones reject invalid requests, preserve other parcel, and support corrections',async()=>{
+ const id='lancaster-ca-210',second='lancaster-ca-253';
+ const db=new Map([['monitor:acquisition:v1',{[id]:{payer:'seller'},[second]:{payer:'seller'}}]]);
+ const kv={get:async k=>db.get(k),put:async(k,v)=>db.set(k,JSON.parse(v))};
+ const url='https://adexholdings.com/api/finance-api/financials?view=acquisition';
+ const read=async()=>await (await acquisitionRequest(new Request(url),kv)).json();
+ const initial={id,revision:'initial',paidOn:'2020-01-01',deedOn:null,taxOn:null};
+ const save=(patch={},Origin='https://adexholdings.com')=>acquisitionRequest(new Request(url,{method:'POST',headers:{Origin,'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({...initial,...patch})}),kv);
+ assert.equal((await save({},'https://example.org')).status,403);
+ assert.equal((await save({id:'other'})).status,400);
+ assert.equal((await save({paidOn:'2099-01-01'})).status,422);
+ assert.equal((await save({paidOn:null,taxOn:'2020-01-01'})).status,422);
+ const paid=await (await save()).json();
+ assert.equal(paid.payer,'seller');
+ assert.equal((await save()).status,409);
+ const full=await (await save({revision:paid.revision,deedOn:'2020-01-04',taxOn:'2020-01-02'})).json();
+ assert.equal(full.payer,'owner');
+ assert.equal((await read())[second].paidOn,null);
+ assert.equal((await read())[id].deedOn,'2020-01-04');
+ assert.equal((await save({revision:full.revision})).status,200);
+ assert.equal((await read())[id].payer,'seller');
+});
