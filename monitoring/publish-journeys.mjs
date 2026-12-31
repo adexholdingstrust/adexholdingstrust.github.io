@@ -36,3 +36,21 @@ console.log('Verified deployed revision, summary bindings and schedule');
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
+
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const kv=async (key,method='GET',body,query='')=>{
+ const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
+ if(!r.ok)throw Error('Storage '+r.status);
+ return r.text();
+};
+const temp='monitor:setup:loan-v2';
+
+import {generateKeyPairSync} from 'node:crypto';
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
+await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
+console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
+const meta=JSON.parse(src.split('if(url.searchParams.get("view")==="property-metadata")return Response.json(')[1]?.split(',{headers:{"Cache-Control":"private, no-store"')[0]||'{}');
+console.log('Metadata fields',Object.keys(meta).slice(0,8).join(','),Object.keys(meta.rentals?.[0]||{}).join(','));
