@@ -16,13 +16,13 @@ export async function billSchedule(env,id,now){
  const event=limit<0?'review':limit<=3?'deadline':limit<=14?'two-weeks':until<=0?'due':until<=7?'one-week':until<=30?'upcoming':'schedule';
  return {...b,next,event};
 }
-export function billNotice(b){
+export function billNotice(b,owner=false){
  const parcel=b.propertyId.split('-').pop();
- return {subject:'Lancaster '+parcel+' | Seller tax receipt review | '+b.taxYear,text:[
- 'The seller is responsible for property taxes until payoff. Request a dated county receipt from the seller for this parcel and check the installment. No Adex payment is requested.',
+ return {subject:'Lancaster '+parcel+(owner?' | Owner tax review | ':' | Seller tax receipt review | ')+b.taxYear,text:[
+ owner?'Tax responsibility is recorded as yours. Review the county account and prior receipts to avoid duplicate payment.':'The seller is responsible for property taxes until payoff. Request a dated county receipt from the seller for this parcel and check the installment. No Adex payment is requested.',
  'Annual bill verified '+b.verifiedOn+'. Payment status and remaining balance are unverified.',
  ...b.installments.map((i,n)=>'Installment '+(n+1)+' — $'+i.amount.toFixed(2)+' due '+i.dueDate+' (printed cutoff '+i.delinquentAfter+')'),
- ...(b.priorWarning?['The bill includes a prior-year delinquency warning. Ask the seller for evidence of resolution.']:[]),
+ ...(b.priorWarning?['The bill includes a prior-year delinquency warning. Verify resolution with the county.']:[]),
  'Review receipts and current deadlines at https://ttc.lacounty.gov/ . No payment has been initiated.'
  ].join('\n')};
 }
@@ -33,13 +33,20 @@ export async function acquisitionPlans(env){
  for(const id of ['lancaster-ca-210','lancaster-ca-253']){
   const p=plans?.[id];
   if(p?.payer==='seller' && [1,2].includes(p.number) && /^20\d\d-(0[1-9]|1[0-2])$/.test(p.target))
-   result[id]={number:p.number,target:p.target,payer:'seller'};
+   {
+    const state=await env.HOA_MONITOR_KV.get('monitor:milestones:'+id,'json');
+    result[id]={number:p.number,target:p.target,payer:state?.taxOn?'owner':'seller',paidOn:state?.paidOn||null,deedOn:state?.deedOn||null,taxOn:state?.taxOn||null};
+   }
  }
  return result;
 }
 export function transferReview(plan,now){
  const month=localDate(now,'America/Los_Angeles').slice(0,7);
  const delta=(Number(plan.target.slice(0,4))-Number(month.slice(0,4)))*12+Number(plan.target.slice(5))-Number(month.slice(5));
+ if(plan.paidOn){
+  const todo=[!plan.deedOn&&'Confirm deed recording',!plan.taxOn&&'Confirm tax responsibility'].filter(Boolean);
+  return todo.length?{month,subject:'Lancaster '+plan.number+' | Transfer follow-up',text:'Payoff recorded. '+todo.join('. ')+'. Update the finance dashboard when confirmed.'}:null;
+ }
  if(delta>1)return null;
  return {month,subject:'Lancaster '+plan.number+' | '+(delta===1?'Prepare for payoff':'Confirm payoff and deed status'),text:[
  'Estimated payoff month '+plan.target+'. Confirm the final balance and obtain a payoff statement and tax receipts from the seller.',

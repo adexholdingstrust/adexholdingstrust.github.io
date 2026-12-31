@@ -31,8 +31,8 @@ jobs:
            if(!resp.ok)throw Error('Summary HTTP '+resp.status);
            const {records}=await resp.json();
            const bills=['lancaster-ca-210','lancaster-ca-253'].every(id=>records.some(r=>r.propertyId===id&&r.billOnly&&!r.paymentConfirmed&&r.installmentAmount>0&&r.dueDate));
-           const plans=['lancaster-ca-210','lancaster-ca-253'].every((id,i)=>records.some(r=>r.propertyId===id&&r.acquisition?.payer==='seller'&&r.acquisition.number===i+1&&/^20\d\d-(0[1-9]|1[0-2])$/.test(r.acquisition.target)));
-           console.log('Both seller plans verified',plans);
+           const plans=['lancaster-ca-210','lancaster-ca-253'].every((id,i)=>records.some(r=>r.propertyId===id&&['seller','owner'].includes(r.acquisition?.payer)&&r.acquisition.number===i+1&&/^20\d\d-(0[1-9]|1[0-2])$/.test(r.acquisition.target)));
+           console.log('Both acquisition plans verified',plans);
            const o=records.find(r=>r.propertyId==='aurora-oxford-co');
            console.log('Both annual bills available',bills,'Oxford fresh',!!o?.fresh,'comparison available',!!o?.oxfordCycle,'reconciled',!!o?.oxfordCycle?.reconciled);
            if(plans&&bills&&o?.fresh)process.exit(0);

@@ -118,10 +118,13 @@ export async function runScheduled(env,now=new Date()) {
     try {
       const snapshot=await env.HOA_MONITOR_KV.get(snapshotKey(kind,propertyId),'json');
       if(plans[propertyId]){
+        const owner=plans[propertyId].payer==='owner';
         const review=transferReview(plans[propertyId],now);
         if(review)await deliver(env,'transfer:'+propertyId+':'+review.month,{subject:review.subject,text:review.text},now);
         const bill=await billSchedule(env,propertyId,now);
-        if(bill)await deliver(env,['seller-proof',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),billNotice(bill),now);
+        if(owner&&snapshot)await processSnapshot(env,snapshot,now);
+        else if(bill)await deliver(env,[owner?'owner-review':'seller-proof',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),billNotice(bill,owner),now);
+        else if(owner)await deliver(env,'owner-bill:'+propertyId+':'+localDate(now,'America/Los_Angeles').slice(0,7),{subject:'Lancaster '+plans[propertyId].number+' | Check new annual tax bill',text:'Obtain the new county bill and verify the installment dates and payment status.'},now);
         else await deliver(env,'seller-bill:'+propertyId+':'+localDate(now,'America/Los_Angeles').slice(0,7),{subject:'Lancaster '+plans[propertyId].number+' | Request updated tax bill',text:'Ask the seller for the new annual bill and payment receipts. Confirm payoff and transfer status before changing tax responsibility.'},now);
         checked++;continue;
       }
@@ -129,7 +132,7 @@ export async function runScheduled(env,now=new Date()) {
       else {
         const bill=await billSchedule(env,propertyId,now);
         if(bill){
-          await deliver(env,['annual-bill',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),billNotice(bill),now);
+          await deliver(env,['plan-check',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),{subject:'Lancaster | Check tax responsibility',text:'Acquisition settings unavailable. Verify responsibility and current county records before any payment.'},now);
           checked++;continue;
         }
         missing++;
