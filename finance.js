@@ -134,7 +134,42 @@ function payoffMonth(p){
  date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
  return date.toISOString().slice(0,7);
 }
+function renderSnowball(){
+ const root=document.getElementById('snowball');
+ if(!root||!globalThis.adexSnowball)return;
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
+ const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+ const when=m=>m?new Date(m+'-01T12:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',year:'numeric'}):'—';
+ const names={'lancaster-ca-210':'Lancaster 1','lancaster-ca-253':'Lancaster 2','valencia-nm-rancho-215':'Valencia · Rancho Rio Grande','apache-az-464':'Apache County','pahrump-nv-232':'Pahrump'};
+ const initial=adexSnowball(plans,date);
+ if(!initial||initial.blocked){
+  root.textContent=initial?'Forecast paused. Check for paused loans, interest or incomplete terms.':'Waiting for private loan data.';
+  return;
+ }
+ root.innerHTML='<div class="snowFlex"><label>Monthly extra ($)<input type="number" min="0" max="10000000" step=".01"></label><label>Payoff order<select><option value="">Smallest balance first</option><option value="lancaster-ca-253">Lancaster 2 first</option></select></label><button type="button">Reset</button></div><div aria-live="polite"></div>';
+ const input=root.querySelector('input'),select=root.querySelector('select'),out=root.lastElementChild;
+ function draw(){
+  if(!input.value||!input.validity.valid){out.textContent='Enter a valid monthly amount.';return;}
+  const s=adexSnowball(plans,date,Number(input.value),select.value);
+  const next=s.months[0];
+  if(!next){out.textContent='No remaining principal in this plan. Confirm final payoffs with the sellers.';return;}
+  const allocation=m=>Object.entries(m.allocations).map(([id,c])=>money(c)+' → '+names[id]).join(' · ')||'No extra due';
+  const metric=(label,value)=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>';
+  out.innerHTML='<div class="snowFlex snowStats">'+metric('Land principal',money(s.balance))+metric('Monthly budget',money(s.budget))+metric('Projected finish',when(s.end))+metric('Months in plan',s.months.length)+'</div>'+
+   '<div style="border-left:3px solid #bb975b;padding:8px 14px"><small>'+when(next.month)+' · Additional principal</small><strong>'+allocation(next)+'</strong></div>'+
+   s.loans.filter(l=>l.gap).map(l=>'<p>'+names[l.id]+' · '+money(l.gap)+' still needed by '+when(l.p.target)+' under this scenario.</p>').join('')+
+   '<h3>Projected payoff order</h3>'+s.loans.filter(l=>l.start).map(l=>{
+    const percent=Math.max(0,Math.min(100,Math.round(100-l.start/l.p.original)));
+    return '<div class="snowFlex snowRow"><div><b>'+names[l.id]+'</b><br><progress max="100" value="'+percent+'"></progress> '+percent+'% paid</div>'+metric('Remaining',money(l.start))+metric('Payoff',when(l.end))+metric('Monthly rollover',money(l.gross-l.tax))+'</div>';
+   }).join('')+
+   '<details><summary>Monthly plan and projected balances</summary>'+s.months.map(m=>'<p>'+when(m.month)+' · '+allocation(m)+'<br><small>'+money(m.balance)+' remaining after payments</small></p>').join('')+'</details>'+
+   '<p>Preview only. Minimums come first. Unused payments roll forward after reserving included taxes. Other ownership costs are separate. Record actual extra principal below. Reset restores the email plan.</p>';
+ }
+ input.oninput=select.onchange=draw;
+ (root.querySelector('button').onclick=()=>{input.value=initial.extra/100;select.value='';draw();})();
+}
 function renderAcquisitions(only){
+ renderSnowball();
  const catalog=[{"id":"co-townhouse","name":"Aurora Hoye Drive Colorado Townhouse","currency":"USD","group":"Rental"},{"id":"co-condo","name":"Aurora Oxford Place Colorado Condo","currency":"USD","group":"Rental"},{"id":"ca-sfh-fallbrook","name":"Fallbrook Single-Family Home","currency":"USD","group":"Rental"},{"id":"lagos-sterling-greenbay-apt7","name":"Sterling Cooperative Estate – Apartment 7","currency":"NGN","group":"Rental"},{"id":"lagos-ibudo-wura-house63","name":"Ibudo Wura – House 63","currency":"NGN","group":"Rental"},{"id":"pahrump-nv-232","name":"Pahrump, Nevada","currency":"USD","group":"Land"},{"id":"apache-az-464","name":"Apache County, Arizona (Arizona Park Estates Unit IV)","currency":"USD","group":"Land"},{"id":"navajo-az-10","name":"Navajo County, Arizona","currency":"USD","group":"Land"},{"id":"elko-nv-10a-1","name":"Elko County, Nevada (Parcel 007-12Q-011)","currency":"USD","group":"Land"},{"id":"elko-nv-10a-2","name":"Elko County, Nevada (Parcel 010-81H-024)","currency":"USD","group":"Land"},{"id":"iron-ut-113","name":"Garden Valley Ranchos Lot 1883 Unit 5, Beryl, UT 84714","currency":"USD","group":"Land"},{"id":"modena-ut-112","name":"Lot 3872 Garden Valley Ranchos #Unit 5, Modena, UT 84753 - Garden Valley Ranchos","currency":"USD","group":"Land"},{"id":"lancaster-ca-253","name":"Lancaster, CA (Parcel 3344-011-068)","currency":"USD","group":"Land"},{"id":"lancaster-ca-210","name":"Lancaster, CA (Parcel 3322-023-014)","currency":"USD","group":"Land"},{"id":"valencia-nm-rge-1","name":"Valencia County, NM (Rio Grande Estates)","currency":"USD","group":"Land"},{"id":"valencia-nm-rancho-215","name":"Valencia County, NM (Rancho Rio Grande)","currency":"USD","group":"Land"}];
  const metadata=[...(window.ADEX_DATA?.rentals||[]),...(window.ADEX_DATA?.lands||[])];
  const inventory=catalog.map(p=>({...p,...metadata.find(q=>q.id===p.id)}));
@@ -170,6 +205,12 @@ function renderAcquisitions(only){
   add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
   const metric=(label,value)=>{const r=add('div','','display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;padding:6px 0');const b=document.createElement('b');b.textContent=value;r.append(label,b)};
   metric('Monthly payment',monthly==null?'Not entered':format(monthly));
+  if(plan.snowball&&!plan.paidOn){
+   metric('Original financing',format(plan.original));
+   metric('Tax included',format(plan.taxIncluded));
+   metric('Service fee',format(plan.fee-plan.taxIncluded));
+   if(plan.nextDue)metric(plan.autopay?'Next autopay':'Next scheduled',plan.nextDue);
+  }
   metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):plan.principal===0?'Confirm payoff':'Needs terms');
   const computed=payoffMonth({...plan,target:null});
   if(plan.target&&!plan.paidOn)metric('Estimated payoff',plan.principal===0?'Confirm payoff':computed?displayDate(computed):'Needs terms');
@@ -198,7 +239,7 @@ function renderAcquisitions(only){
   const summary=document.createElement('summary');summary.textContent='Edit loan and milestones';summary.style.cssText='cursor:pointer;font-weight:600;padding:12px 0';edit.append(summary);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const terms={};
-  for(const [key,label,type] of [['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fee','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
+  for(const [key,label,type] of [['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
    const l=document.createElement('label'),input=document.createElement('input');
    l.style.cssText='display:block;margin:10px 0;font-size:13px';
    input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';

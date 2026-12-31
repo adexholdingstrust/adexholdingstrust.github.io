@@ -1,3 +1,4 @@
+import '../monitoring/snowball.js';
 import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
 import {payoffMonth} from './lancaster.js';
 import {localDate} from './snapshots.js';
@@ -100,9 +101,11 @@ export async function monthlyPrincipal(env,now,deliver){
  const inPeriod=stamp=>stamp>since&&stamp<=now.toISOString();
  const [loans,plans]=await Promise.all(['monitor:loan-baseline:v1','monitor:acquisition:v1'].map(k=>kv.get(k,'json')));
  if(!loans||!plans)throw Error('Loan sources unavailable');
+ const projected={};
  const rows=await Promise.all(properties.map(async ([id,name,currency])=>{
   const state=await kv.get('monitor:milestones:'+id,'json');
   const p=scheduledLoan({...plans[id],...loans[id],...state},date);
+  projected[id]=p;
   const balance=p.paidOn?0:Number.isFinite(p.principal)?Math.round(p.principal*100):null;
   const regular=p.regular.filter(e=>e.date>previous.toISOString().slice(0,10)&&e.date<=date).reduce((s,e)=>s+e.principal,0);
   const extra=(p.extras||[]).reduce((s,e)=>s+(inPeriod(e.recordedAt)?e.cents:0)-(inPeriod(e.reversedAt)?e.cents:0),0);
@@ -129,6 +132,26 @@ export async function monthlyPrincipal(env,now,deliver){
    html+='<tr style="border-bottom:1px solid #dee5e9"><td style="padding:11px 3px">'+escape(r.name)+(split?'<br><small>'+split+'</small>':'')+'</td>'+[money(r.principal),money(r.balance),r.payoff].map(s=>'<td align="right" style="padding:8px 3px">'+s+'</td>').join('')+'</tr>';
   }
   html+='</table>';
+ }
+ const plan=globalThis.adexSnowball(projected,date);
+ if(plan){
+  const section=['Land debt snowball · Forecast only'];
+  const usd=n=>cash(n,'USD');
+  const name=id=>properties.find(r=>r[0]===id)[1];
+  if(plan.blocked)section.push('Review paused loans, interest or missing terms in Finance.');
+  else if(!plan.months.length)section.push('Confirm final payoffs with the sellers.');
+  else{
+   section.push('Monthly budget '+usd(plan.budget)+' including '+usd(plan.extra)+' extra · Projected finish '+monthName(plan.end));
+   const next=plan.months[0];
+   for(const [id,value] of Object.entries(next.allocations))section.push(monthName(next.month)+' · Additional principal suggested for '+name(id)+' · '+usd(value));
+   for(const l of plan.loans.filter(l=>l.start)){
+    section.push(name(l.id)+' · '+monthName(l.end)+(l.gap?' · '+usd(l.gap)+' short of '+monthName(l.p.target)+' goal':''));
+    if(l.p.nextDue?.startsWith(month))section.push('Upcoming '+l.p.nextDue+' · '+name(l.id)+' · '+usd(Math.min(l.start+l.fee,l.gross))+(l.p.autopay?' autopay':''));
+   }
+   section.push('Smallest balance first after minimums. Included taxes stay reserved. Record extra payments separately.');
+  }
+  lines.push('',...section);
+  html+='<div style="border-top:3px solid #b29156;margin-top:20px">'+section.map((v,i)=>i?'<p>'+escape(v)+'</p>':'<h3>'+escape(v)+'</h3>').join('')+'</div>';
  }
  const period='Through '+date+' · Since '+previous.toISOString().slice(0,10);
  const url='https://adexholdings.com/finance.html';

@@ -494,6 +494,21 @@ tr {
 <!-- HOA MONITORING NAVIGATION -->
 <div class="card" style="margin-bottom:18px"><div class="cardBody" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><strong>HOA Payment Monitoring</strong><div style="font-size:13px;opacity:.75;margin-top:4px">Review assessments, contacts and payment-verification readiness.</div></div><a href="/hoa-monitor.html" style="display:inline-block;padding:11px 16px;border:1px solid #5b9de4;border-radius:10px;color:inherit;text-decoration:none;font-weight:700">Open HOA Dashboard →</a></div></div>
 
+<style>
+#snowball{line-height:1.55}
+.snowFlex{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.snowFlex>div,.snowFlex>label{flex:1 1 145px}
+.snowFlex input,.snowFlex select{display:block;width:100%;box-sizing:border-box;padding:10px}
+.snowStats{padding:18px;background:#183440;color:#fff;border-radius:14px}
+#snowball strong{display:block;font-size:1.1rem}
+.snowRow{border-top:1px solid #8093a555;padding:12px 0}
+.snowRow progress{accent-color:#328c79;width:80px}
+#snowball summary{cursor:pointer;font-weight:bold}
+</style>
+<section class="card" aria-labelledby="snowTitle">
+<div class="cardHead" id="snowTitle">Land debt snowball</div>
+<div class="cardBody" id="snowball">Loading private plan…</div>
+</section>
 <section class="card" aria-labelledby="acquisitionTitle">
 <div class="cardHead"><span id="acquisitionTitle">Loans &amp; ownership</span></div>
 <div class="cardBody">
@@ -590,7 +605,8 @@ tr {
 <dialog id="propertyModal" aria-labelledby="modalTitle"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="modalTitle"></h2><div id="modalContent"></div></dialog>
 <script src="/assets/financials.js?v=private1"></script>
 <script src="/finance-live.js?v=milestone2"></script>
-<script src="/finance.js?v=monthly15"></script>
+<script src="/monitoring/snowball.js?v=1"></script>
+<script src="/finance.js?v=snow1"></script>
 
 </body>
 </html>
