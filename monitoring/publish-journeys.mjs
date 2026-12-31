@@ -37,20 +37,25 @@ assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
 
-const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
-const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
-const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
-assert.ok(ns);
-const kv=async (key,method='GET',body,query='')=>{
- const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok)throw Error('Storage '+r.status);
- return r.text();
-};
-const temp='monitor:setup:loan-v2';
-
-import {generateKeyPairSync} from 'node:crypto';
-const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
-console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
-const meta=JSON.parse(src.split('if(url.searchParams.get("view")==="property-metadata")return Response.json(')[1]?.split(',{headers:{"Cache-Control":"private, no-store"')[0]||'{}');
-console.log('Metadata fields',Object.keys(meta).slice(0,8).join(','),Object.keys(meta.rentals?.[0]||{}).join(','));
+import {acquisitionRequest} from './acquisition.mjs';
+import {spawnSync} from 'node:child_process';
+const catalog=JSON.parse(src.split('if(url.searchParams.get("view")==="property-metadata")return Response.json(')[1].split(',{headers:{"Cache-Control":"private, no-store"')[0]);
+const all=[...catalog.rentals,...catalog.lands];
+console.log('Portfolio count',all.length);
+const start=src.lastIndexOf('async function acquisitionRequest(');
+assert.ok(start>0&&src.slice(start).trim()==="async function acquisitionRequest(req,store){\n const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});\n const ids=['lancaster-ca-210','lancaster-ca-253'];\n const key=id=>'monitor:milestones:'+id;\n try{\n  const base=await store.get('monitor:acquisition:v1','json');\n  if(!ids.every(id=>base?.[id]?.payer==='seller'))return reply({error:'Configuration unavailable'},503);\n  const read=async id=>({...base[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});\n  if(req.method==='GET')return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await read(id)]))));\n  if(req.method!=='POST'||req.headers.get('Origin')!=='https://adexholdings.com'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-Adex-Action')!=='acquisition')return reply({error:'Invalid request'},403);\n  const raw=await req.text();\n  if(raw.length>1024)return reply({},413);\n  let input;try{input=JSON.parse(raw)}catch{return reply({},400)}\n  if(!ids.includes(input?.id))return reply({},400);\n  const {id,revision,paidOn,deedOn,taxOn}=input;\n  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());\n  const valid=d=>d===null||(typeof d==='string'&&/^20\\d\\d-\\d\\d-\\d\\d$/.test(d)&&d<=today&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);\n  if(![paidOn,deedOn,taxOn].every(valid)||taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);\n  const current=await read(id);\n  if(current.revision!==revision)return reply({error:'Record changed. Reload before saving.'},409);\n  const data={paidOn,deedOn,taxOn,payer:taxOn?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};\n  await store.put(key(id),JSON.stringify(data));\n  return reply({...current,...data});\n }catch{return reply({error:'Acquisition storage unavailable'},503)}\n}");
+const code=src.slice(0,start)+acquisitionRequest.toString()+'\n';
+assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Private portfolio loan details'}}));
+form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
+const v=await api('/versions',form);
+await new Promise(r=>setTimeout(r,5000));
+const details=await api('/versions/'+v.id);
+const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
+assert.equal(names(details.resources.bindings),names(settings.bindings));
+assert.equal(await current(),previous);
+if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
+await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
+assert.equal(await current(),v.id);
+console.log('Verified portfolio',hash(code),v.id);

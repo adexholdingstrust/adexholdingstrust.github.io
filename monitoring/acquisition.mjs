@@ -1,11 +1,12 @@
 export async function acquisitionRequest(req,store){
  const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
- const ids=['lancaster-ca-210','lancaster-ca-253'];
+ const ids=["co-townhouse","co-condo","ca-sfh-fallbrook","lagos-sterling-greenbay-apt7","lagos-ibudo-wura-house63","pahrump-nv-232","apache-az-464","navajo-az-10","elko-nv-10a-1","elko-nv-10a-2","iron-ut-113","modena-ut-112","lancaster-ca-253","lancaster-ca-210","valencia-nm-rge-1","valencia-nm-rancho-215"];
  const key=id=>'monitor:milestones:'+id;
  try{
   const base=await store.get('monitor:acquisition:v1','json');
-  if(!ids.every(id=>base?.[id]?.payer==='seller'))return reply({error:'Configuration unavailable'},503);
-  const read=async id=>({...base[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});
+  if(!['lancaster-ca-210','lancaster-ca-253'].every(id=>base?.[id]?.payer==='seller'))return reply({error:'Configuration unavailable'},503);
+  const loans=await store.get('monitor:loan-baseline:v1','json')||{};
+  const read=async id=>({payer:'owner',...base[id],...loans[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});
   if(req.method==='GET')return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await read(id)]))));
   if(req.method!=='POST'||req.headers.get('Origin')!=='https://adexholdings.com'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-Adex-Action')!=='acquisition')return reply({error:'Invalid request'},403);
   const raw=await req.text();
@@ -15,10 +16,15 @@ export async function acquisitionRequest(req,store){
   const {id,revision,paidOn,deedOn,taxOn}=input;
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const valid=d=>d===null||(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&d<=today&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);
-  if(![paidOn,deedOn,taxOn].every(valid)||taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);
+  const seller=base[id]?.payer==='seller';
+  if(![paidOn,deedOn,taxOn].every(valid)||seller&&taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);
   const current=await read(id);
   if(current.revision!==revision)return reply({error:'Record changed. Reload before saving.'},409);
-  const data={paidOn,deedOn,taxOn,payer:taxOn?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const loan={};
+  for(const field of ['principal','monthly','fee','apr','asOf','target'])loan[field]=Object.hasOwn(input,field)?input[field]:current[field]??null;
+  const amount=x=>x===null||Number.isFinite(x)&&x>=0&&x<=1e12&&Math.abs(x*100-Math.round(x*100))<0.001;
+  if(![loan.principal,loan.monthly,loan.fee].every(amount)||loan.apr!==null&&(!Number.isFinite(loan.apr)||loan.apr<0||loan.apr>100)||!valid(loan.asOf)||loan.principal!==null&&!loan.asOf||loan.target!==null&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(loan.target))return reply({error:'Invalid loan terms'},422);
+  const data={...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply({...current,...data});
  }catch{return reply({error:'Acquisition storage unavailable'},503)}

@@ -13,6 +13,12 @@ test('Private parcel milestones reject invalid requests, preserve other parcel, 
  assert.equal((await save({id:'other'})).status,400);
  assert.equal((await save({paidOn:'2099-01-01'})).status,422);
  assert.equal((await save({paidOn:null,taxOn:'2020-01-01'})).status,422);
+ assert.equal(Object.keys(await read()).length,16);
+ assert.equal((await save({id:'co-condo',principal:-1})).status,422);
+ assert.equal((await save({id:'co-condo',principal:100})).status,422);
+ const home=await (await save({id:'co-condo',paidOn:null,taxOn:'2021-01-01',principal:200,asOf:'2021-02-01',monthly:20,apr:3.5})).json();
+ assert.equal(home.payer,'owner');
+ assert.equal((await read())['co-condo'].principal,200);
  const paid=await (await save()).json();
  assert.equal(paid.payer,'seller');
  assert.equal((await save()).status,409);
