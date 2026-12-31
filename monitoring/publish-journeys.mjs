@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='cd48d602564e9fbf1945308464125097249e9ebf612a9eede6c81bd6c3d98517';
+const pin='d0b26a4b32fa4357c8f45efd73579212c664983449f3ae78fec2359d2f373fa4';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -25,13 +25,17 @@ async function current(){
 const previous=await current();
 const src=await api('');
 
+console.log('Worker digest',hash(src));
 const schedules=async()=>{const d=await api('/schedules');return d.schedules||d};
 const before=await schedules();
 if(before.length && !before.every(x=>x.cron==='*/2 * * * *'))throw Error('Unexpected schedule');
 if(hash(src)!==pin)throw Error('Check current version '+hash(src));
-assert.equal(previous,'279efb73-a364-4a67-9de1-36a3e8d06bf3');
+assert.equal(previous,'1584803a-ad1b-43ef-86be-00155d7d43d1');
 const settings=await api('/settings');
-const code=assemble(src,adexJourneys,journeyCron);
+const {adexNotice}=await import('./public-activity.mjs');
+const noticeAt=src.indexOf('function adexNotice('), engineAt=src.indexOf('function adexJourneys(');
+assert.ok(noticeAt>0&&engineAt>noticeAt&&src.slice(noticeAt,engineAt).trim().endsWith('return {key,subject,text,html};\n}'));
+const code=src.slice(0,noticeAt)+adexNotice.toString()+'\n'+adexJourneys.toString()+'\n'+journeyCron.toString()+'\n';
 console.log('New bundle digest',hash(code));
 assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0,'Worker syntax check');
 const form=new FormData();

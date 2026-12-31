@@ -23,3 +23,12 @@ test('New and returning visits, cumulative samples, idle boundary, retry and ded
  await service.sweep(kv,send,3800000);assert.match(sent[1].text,/Returning/);
  assert.equal((await service.report(kv)).visits.length,2);
 });
+
+test('Visitor token and campaign appear only with valid, limited input',async()=>{
+ const {adexNotice}=await import('./public-activity.mjs');
+ const journey={id:'12345678-1234-4123-8123-123456789abc',source:'AdexCheck / verification'};
+ const email=source=>adexNotice({eventType:'page_view',path:'/',journey:{...journey,source}},{},{}).text;
+ assert.match(email(journey.source),/ADEX-12345678/);
+ assert.match(email(journey.source),/AdexCheck/);
+ assert.doesNotMatch(email('<script>'),/<script>/);
+});

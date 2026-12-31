@@ -2,7 +2,7 @@ export function adexJourneys(){
  const idle=1800000, retention=30*86400;
  const uuid=v=>typeof v==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(v);
  const allowed=req=>['https://adexholdings.com','https://www.adexholdings.com'].includes(req.headers.get('Origin'))&&req.headers.get('Sec-GPC')!=='1';
- const duration=n=>`${Math.floor(n/60000)}m ${Math.floor(n/1000)%60}s`;
+ const duration=n=>n===0?'Unmeasured':n<1000?'Under 1s':`${Math.floor(n/60000)}m ${Math.floor(n/1000)%60}s`;
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const date=t=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(t);
  async function record(kv,req,j,body,notice,now=Date.now()){
@@ -60,6 +60,10 @@ export function adexJourneys(){
    const label='ADEX-'+x.v.slice(0,8).toUpperCase();
    const subject=`Visitor summary | ${label} | ${prior?'Returning':'New'} | Adex`;
    const header=[`${date(x.start)} · ${x.place||'Location unavailable'}`,`${x.device} · ${x.source}`,`${prior} previous visits in 30 days`];
+   const totals=new Map();
+   for(const e of x.events)if(e.kind.endsWith('viewed')&&e.ms)totals.set(e.label,(totals.get(e.label)||0)+e.ms);
+   const top=[...totals].sort((a,b)=>b[1]-a[1])[0];
+   if(top)header.push('Most active time: '+top[0]+' · '+duration(top[1]));
    const lines=x.events.map(e=>[e.kind,e.label,e.ms?duration(e.ms):/viewed$|Website visit/.test(e.kind)?'Unmeasured':''].filter(Boolean).join(' · '));
    const link='https://adexholdings.com/admin.html#visits';
    const text=[subject,...header,'Active time '+duration(x.total),...lines,link].join('\n');
@@ -75,7 +79,7 @@ export function adexJourneys(){
      const {keys,...row}=x;
      const key=archiveKey(x);
      if(row.start&&!await kv.get(key)){
-       const prior=(await list(kv,'journey:history:'+row.v+':')).length;
+       const prior=(await list(kv,'journey:history:'+row.v+':')).filter(k=>k.metadata.last<row.start).length;
        await send(summary(row,prior),row.s);
        await kv.put(key,JSON.stringify(row),{expirationTtl:retention,metadata:{last:row.last}});
      }

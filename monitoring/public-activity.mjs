@@ -42,6 +42,11 @@ export function adexNotice(body, event, inventory, now = new Date()) {
   } else return;
   const place = [event.city,event.region,event.country].filter(Boolean).join(', ') || 'Unavailable';
   const time = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(now);
+  const j=body.journey;
+  if(typeof j?.id==='string' && /^[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(j.id)){
+    rows.push(['Visitor ID','ADEX-'+j.id.slice(0,8).toUpperCase()]);
+    if(typeof j.source==='string' && /^[a-z0-9. /_-]{1,152}$/i.test(j.source))rows.push(['Visit source',j.source]);
+  }
   rows.push(['Approx. visitor location',place],['Time',time]);
   const url='https://adexholdings.com'+path;
   const esc = x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -16,7 +16,7 @@ if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
 if(production.ok){const source=await production.text();const code=await new Response(source,{headers:{'content-type':production.headers.get('content-type')}}).formData().then(f=>f.get('worker.js')).then(v=>typeof v==='string'?v:v.text());
-const ns=settings.bindings.find(b=>b.name==='ADEX_KV')?.namespace_id;
+const ns=settings.bindings?.find(b=>b.name==='ADEX_KV')?.namespace_id;
 if(ns){const resp=await fetch('https://api.cloudflare.com/client/v4/accounts/'+account+'/storage/kv/namespaces/'+ns+'/values/journey:health',{headers:{Authorization:'Bearer '+token}}); console.log('Summary check',resp.status,resp.ok?new Date((await resp.json()).checked).toISOString():'unavailable');}
 
 if(ns){
