@@ -302,7 +302,7 @@
   <div class="kicker">Adex Holdings Trust · Private analytics</div>
   <div class="jr-top"><h2 class="h1">Visitor journeys</h2><select id="jrDays" aria-label="Reporting period"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select><button type="button" class="btn" id="jrRefresh">Refresh</button></div>
   <p id="jrStatus" role="status">Loading visits…</p>
-  <div class="jr-grid" id="jrStats"></div><div class="jr-grid" id="jrRanks"></div>
+  <div class="jr-grid" id="jrStats"></div><h3>Investor and portfolio activity</h3><div class="jr-grid" id="jrInterest"></div><p>Contact clicks open an email or phone app. They do not confirm a message or call.</p><div class="jr-grid" id="jrRanks"></div>
   <div class="jr-top"><h3>Visitor history · 30 days</h3><input type="search" id="jrFind" placeholder="Visitor ID, place or property" aria-label="Find a visitor, place or property"></div>
   <div class="jr-grid" id="jrDetail"><div id="jrPeople"></div><div id="jrHistory"></div></div>
   <p>One visitor represents a browser. Active now means activity in the last 90 seconds. Returning visitors have multiple visits in retained history. A dash means no time was measured. Averages exclude unmeasured views. Times are Pacific. Data refreshes every minute and may be delayed.</p>
@@ -636,7 +636,7 @@
 
 <script src="assets/data.js"></script>
 <script src="assets/app.js?v=24fdcb95cb1b"></script>
-<script src="assets/visits.js" defer></script>
+<script src="assets/visits.js?v=ir2" defer></script>
 
 <script>
 function fmtPST(ts) {

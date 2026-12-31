@@ -22,8 +22,10 @@
    const stats=[['Active now',ids.filter(id=>history(id).some(live)).length],['Visitors',ids.length],['Returning',ids.length?Math.round(100*returning/ids.length)+'%':'—'],['Listing views',viewed.length],['Avg. active per view',fmt(Math.round(timed.reduce((n,e)=>n+e.ms,0)/(timed.length||1)))]];
    el('jrStats').innerHTML=stats.map(([k,v])=>`<section>${k}<strong>${v}</strong></section>`).join('');
    el('jrRanks').innerHTML=summary('Most viewed',viewed.map(e=>e.label))+summary('Visit sources',visits.map(x=>x.source))+summary('Popular filters',events.filter(e=>e.kind.endsWith('search')&&e.label!=='Filters cleared').map(e=>e.kind.replace(' search','')+' · '+e.label));
+   const interest=[['Investor page views','Investor relations'],['Portfolio views','Portfolio'],['PDF requests','Portfolio summary'],['Email clicks','Email link selected'],['Phone clicks','Phone link selected']];
+   el('jrInterest').innerHTML=interest.map(([k,label])=>`<section>${k}<strong>${events.filter(e=>e.label===label).length}</strong></section>`).join('');
    const q=el('jrFind').value.trim().toLowerCase();
-   const users=ids.filter(id=>id.toLowerCase().includes(q)||history(id).some(x=>[x.place,x.source,...x.events.map(e=>e.label)].join(' ').toLowerCase().includes(q)));
+   const users=ids.filter(id=>id.toLowerCase().includes(q)||history(id).some(x=>[x.place,x.source,...x.events.map(e=>e.kind+" "+e.label)].join(' ').toLowerCase().includes(q)));
    if(!users.includes(chosen))chosen=users[0]||'';
    el('jrPeople').innerHTML=users.map(id=>{
      const h=history(id),x=h[0], labels=h.flatMap(x=>x.events.filter(listing).map(e=>e.label)), repeat=new Set(labels).size<labels.length;
