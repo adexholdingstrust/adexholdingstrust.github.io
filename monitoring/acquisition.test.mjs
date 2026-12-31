@@ -16,7 +16,7 @@ test('Private parcel milestones reject invalid requests, preserve other parcel, 
  assert.equal(Object.keys(await read()).length,16);
  assert.equal((await save({id:'co-condo',principal:-1})).status,422);
  assert.equal((await save({id:'co-condo',principal:100})).status,422);
- const home=await (await save({id:'co-condo',paidOn:null,taxOn:'2021-01-01',principal:200,asOf:'2021-02-01',monthly:20,apr:3.5})).json();
+ const home=await (await save({id:'co-condo',paidOn:null,taxOn:'2021-01-01',paused:true,principal:200,asOf:'2021-02-01',monthly:20,apr:3.5})).json();
  assert.equal(home.payer,'owner');
  assert.equal((await read())['co-condo'].principal,200);
  const paid=await (await save()).json();
@@ -38,7 +38,7 @@ test('Additional principal uses cents, survives ordinary edits, and supports aud
  const initial={id,revision:'initial',paidOn:'2020-01-01',deedOn:null,taxOn:null};
  const save=(patch={},Origin='https://adexholdings.com')=>acquisitionRequest(new Request(url,{method:'POST',headers:{Origin,'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({...initial,...patch})}),kv);
 
- const funded=await (await save({paidOn:null,principal:110.21,asOf:'2021-01-01',monthly:10,apr:0})).json();
+ const funded=await (await save({paidOn:null,paused:true,principal:110.21,asOf:'2021-01-01',monthly:10,apr:0})).json();
  const payment={revision:funded.revision,action:'extra',date:'2021-01-02',amount:10.20};
  for(const amount of [0,-1,0.001,111,'10'])assert.equal((await save({...payment,amount})).status,422);
  for(const date of ['2020-01-01','2099-12-01',null])assert.equal((await save({...payment,date})).status,422);
@@ -56,4 +56,28 @@ test('Additional principal uses cents, survives ordinary edits, and supports aud
  const back=await (await save({...reverse,entry:zero.revision})).json();
  assert.equal(back.principal,100.01);assert.ok(back.extras[1].reversedAt);
  assert.equal((await read())[second].principal,undefined);
+});
+import {scheduledLoan} from './scheduled-loan.mjs';
+test('Monthly estimates catch up once, allocate cents and stop at zero',()=>{
+ const loan={principal:205.03,monthly:105,fee:5,apr:0,asOf:'2026-12-28'};
+ const a=scheduledLoan(loan,'2027-01-14');
+ assert.equal(a.principal,205.03);assert.equal(a.nextDue,'2027-01-15');
+ const b=scheduledLoan(a,'2027-01-15');
+ assert.equal(b.principal,105.03);
+ assert.deepEqual(scheduledLoan(b,'2027-01-15'),b);
+ const c=scheduledLoan(loan,'2027-05-01');
+ assert.equal(c.principal,0);assert.equal(c.regular.length,3);
+ assert.equal(c.regular[2].principal,503);assert.equal(c.nextDue,null);
+ assert.equal(c.paidOn,undefined);
+ const early=scheduledLoan({...a,principal:200,asOf:'2027-01-10'},'2027-01-15');
+ assert.equal(early.principal,100);
+ assert.equal(scheduledLoan({...b,principal:100,asOf:'2027-01-25'},'2027-02-14').principal,100);
+});
+test('Interest and fee deductions, pauses, missing terms, short months and payoff',()=>{
+ const loan={principal:1000,monthly:120,fee:10,apr:12,asOf:'2027-01-18'};
+ const r=scheduledLoan(loan,'2027-02-15');
+ assert.equal(r.regular[0].interest,1000);assert.equal(r.principal,900);
+ for(const patch of [{paused:true},{apr:null},{monthly:null},{paidOn:'2027-02-01'},{monthly:20}])
+  assert.equal(scheduledLoan({...loan,...patch},'2027-03-15').regular.length,0);
+ assert.equal(scheduledLoan({...loan,paymentDay:31},'2027-02-15').nextDue,'2027-02-28');
 });

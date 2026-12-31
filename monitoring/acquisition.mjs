@@ -1,3 +1,4 @@
+import {scheduledLoan} from './scheduled-loan.mjs';
 export async function acquisitionRequest(req,store){
  const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  const ids=["co-townhouse","co-condo","ca-sfh-fallbrook","lagos-sterling-greenbay-apt7","lagos-ibudo-wura-house63","pahrump-nv-232","apache-az-464","navajo-az-10","elko-nv-10a-1","elko-nv-10a-2","iron-ut-113","modena-ut-112","lancaster-ca-253","lancaster-ca-210","valencia-nm-rge-1","valencia-nm-rancho-215"];
@@ -6,7 +7,13 @@ export async function acquisitionRequest(req,store){
   const base=await store.get('monitor:acquisition:v1','json');
   if(!['lancaster-ca-210','lancaster-ca-253'].every(id=>base?.[id]?.payer==='seller'))return reply({error:'Configuration unavailable'},503);
   const loans=await store.get('monitor:loan-baseline:v1','json')||{};
-  const read=async id=>({payer:'owner',...base[id],...loans[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
+  const project=raw=>{
+   const p=scheduledLoan(raw,today);
+   if(p.regular.length>(raw.regular?.length||0))p.revision=raw.revision+"@"+p.regular.at(-1).date;
+   return p;
+  };
+  const read=async id=>project({payer:'owner',...base[id],...loans[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});
   if(req.method==='GET')return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await read(id)]))));
   if(req.method!=='POST'||req.headers.get('Origin')!=='https://adexholdings.com'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-Adex-Action')!=='acquisition')return reply({error:'Invalid request'},403);
   const raw=await req.text();
@@ -14,7 +21,6 @@ export async function acquisitionRequest(req,store){
   let input;try{input=JSON.parse(raw)}catch{return reply({},400)}
   if(!ids.includes(input?.id))return reply({},400);
   const {id,revision,paidOn,deedOn,taxOn}=input;
-  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const valid=d=>d===null||(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&d<=today&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);
   const seller=base[id]?.payer==='seller';
   if(input.action!==undefined){
@@ -44,8 +50,9 @@ export async function acquisitionRequest(req,store){
     changes.extras=history.map(e=>e===last?{...e,reversedAt:stamp}:e);
    }
    const saved={...current,...changes};
+   delete saved.nextDue;
    await store.put(key(id),JSON.stringify(saved));
-   return reply(saved);
+   return reply(project(saved));
   }
   if(![paidOn,deedOn,taxOn].every(valid)||seller&&taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);
   const current=await read(id);
@@ -54,8 +61,14 @@ export async function acquisitionRequest(req,store){
   for(const field of ['principal','monthly','fee','apr','asOf','target'])loan[field]=Object.hasOwn(input,field)?input[field]:current[field]??null;
   const amount=x=>x===null||Number.isFinite(x)&&x>=0&&x<=1e12&&Math.abs(x*100-Math.round(x*100))<0.001;
   if(![loan.principal,loan.monthly,loan.fee].every(amount)||loan.apr!==null&&(!Number.isFinite(loan.apr)||loan.apr<0||loan.apr>100)||!valid(loan.asOf)||loan.principal!==null&&!loan.asOf||loan.target!==null&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(loan.target))return reply({error:'Invalid loan terms'},422);
-  const data={extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const paymentDay=input.paymentDay??current.paymentDay??15;
+  const paused=input.paused??current.paused??false;
+  if(!Number.isInteger(paymentDay)||paymentDay<1||paymentDay>31||typeof paused!=='boolean')return reply({error:'Use a payment day between 1 and 31.'},422);
+  const reset=loan.asOf!==current.asOf||loan.principal!==current.principal;
+  const resume=current.paused&&!paused;
+  const nextMonth=resume?new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7):reset?null:current.nextMonth||null;
+  const data={paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
-  return reply({...current,...data});
+  return reply(project({...current,...data}));
  }catch{return reply({error:'Acquisition storage unavailable'},503)}
 }
