@@ -46,7 +46,12 @@ const kv=async (key,method='GET',body,query='')=>{
 };
 const temp='monitor:setup:acquisition-v1';
 
-import {generateKeyPairSync} from 'node:crypto';
-const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
-console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
+import {privateDecrypt} from 'node:crypto';
+const data=privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('DxrbmOmCwDs1Thw+rUspUsb6VYzXnXy+IaVo8yCgJoEXg5NxOL8Bxobow/ACTOMGS3ZrESYBxzdM5pEFoApOBcX3khO3d/e+lcdH3kZI4XuAjdvtBoBqGryYuHeVfze82JG98VeNdt2rrK3y78AD6CHbWpqaK1QLeTxHSeqdEugSCbDKld/HtfccbWXYViQ+yudBNOqU5VnQ0zeMLzwIB1Y/0Ysy8Vz4NNhEezIqSeZuoSU18lUysUtaGCi5J4sNfrTPcfSt3HiYlxoKkz71Dfdww8JjmzJpU7fMcmfV2jsyOEh/7gTYu0op94qtFl3sfGRZlbsuaPz9aJUbqKHmPHi1JDrNc+qBmJXqx/WKnqMxHZL0iVsrGZo1ryuAkBNvEj1m5Rs8Ywyzi5MLYMLjtCMp1QSmjDu2PhITALJz2nU+sIiTibymSInnq3tvaVjiXCQzqB3svkYDH7/KvD/irkFs1XtURmcvLUUEHyfUMrGoEmHa7lNzFWdA9z14Zn86','base64')).toString();
+const plans=JSON.parse(data);
+assert.ok(Object.keys(plans).length===2&&['lancaster-ca-210','lancaster-ca-253'].every(id=>plans[id]?.payer==='seller'));
+const key='monitor:acquisition:v1';
+await kv(key,'PUT',data);
+if(await kv(key)!==data)throw Error('Settings check failed');
+await kv(temp,'DELETE');
+console.log('Verified private acquisition settings');
