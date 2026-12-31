@@ -109,7 +109,7 @@ let HOA_ASSESSMENT_ACTUALS = new Map();
 async function loadCountyTaxActuals() {
   if (document.body?.dataset?.page !== "finance") return;
   try {
-    const response = await fetch("/monitoring/county-tax-registry.json", {cache:"no-store"});
+    const response = await fetch("/api/finance-api/financials?view=tax-snapshots", {cache:"no-store"});
     if (!response.ok) throw new Error("County registry unavailable");
     const data = await response.json();
     COUNTY_TAX_ACTUALS = new Map((data.properties || [])
@@ -122,7 +122,7 @@ async function loadCountyTaxActuals() {
 async function loadHOAAssessments() {
   if (document.body?.dataset?.page !== "finance") return;
   try {
-    const res = await fetch("/monitoring/hoa-portals.json",{cache:"no-store"});
+    const res = await fetch("/api/finance-api/financials?view=hoa-snapshots",{cache:"no-store"});
     if (!res.ok) throw new Error("HOA registry unavailable");
     const data = await res.json();
     HOA_ASSESSMENT_ACTUALS = new Map((data.accounts||[])

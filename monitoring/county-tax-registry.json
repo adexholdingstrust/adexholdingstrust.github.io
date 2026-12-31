@@ -1,0 +1,59 @@
+{
+  "properties": [
+    {
+      "propertyId": "elko-nv-10a-1",
+      "state": "NV",
+      "taxPortalUrl": "https://elko-search.gsacorp.io/"
+    },
+    {
+      "propertyId": "elko-nv-10a-2",
+      "state": "NV",
+      "taxPortalUrl": "https://elko-search.gsacorp.io/"
+    },
+    {
+      "propertyId": "navajo-az-10",
+      "state": "AZ",
+      "taxPortalUrl": "https://apps.navajocountyaz.gov/"
+    },
+    {
+      "propertyId": "iron-ut-113",
+      "state": "UT",
+      "taxPortalUrl": "https://eagleweb.ironcounty.net:8443/"
+    },
+    {
+      "propertyId": "modena-ut-112",
+      "state": "UT",
+      "taxPortalUrl": "https://eagleweb.ironcounty.net:8443/"
+    },
+    {
+      "propertyId": "valencia-nm-rge-1",
+      "state": "NM",
+      "taxPortalUrl": "https://valenciacountynm-treasurerweb.tylerhost.net/"
+    },
+    {
+      "propertyId": "valencia-nm-rancho-215",
+      "state": "NM",
+      "taxPortalUrl": "https://valenciacountynm-treasurerweb.tylerhost.net/"
+    },
+    {
+      "propertyId": "lancaster-ca-210",
+      "state": "CA",
+      "taxPortalUrl": "https://ttc.lacounty.gov/"
+    },
+    {
+      "propertyId": "lancaster-ca-253",
+      "state": "CA",
+      "taxPortalUrl": "https://ttc.lacounty.gov/"
+    },
+    {
+      "propertyId": "pahrump-nv-232",
+      "state": "NV",
+      "taxPortalUrl": "https://nyenv-assessor.devnetwedge.com/"
+    },
+    {
+      "propertyId": "apache-az-464",
+      "state": "AZ",
+      "taxPortalUrl": "https://eagletreasurer.co.apache.az.us:8443/"
+    }
+  ]
+}
