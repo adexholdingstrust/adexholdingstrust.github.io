@@ -1,11 +1,6 @@
 name: Lancaster retrieval dry run
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'monitoring/lancaster-tax-bill.py'
-      - 'monitoring/collect-county-tax.py'
-      - '.github/workflows/lancaster-dry-run.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

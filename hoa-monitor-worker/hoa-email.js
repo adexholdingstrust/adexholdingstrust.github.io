@@ -1,3 +1,4 @@
+import {reconcileOxford} from './snapshots.js';
 const names = {
   'aurora-oxford-co': 'Oxford Place',
   'aurora-hoye-co': 'Hoye Drive',
@@ -20,10 +21,25 @@ export function hoaEmail(snapshot, result, progressText) {
   const month = new Intl.DateTimeFormat('en-US', {month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(result.asOfDate+'T12:00:00Z'));
   const posted = result.alertType==='payment_posted';
   if (posted) balance = money.format(snapshot.payleaseCredits[0].amount)+' payment posted';
+  const cycle = !stale && snapshot.currentCharge && snapshot.currentCharge.date.slice(0,7)===result.asOfDate.slice(0,7) ? snapshot.currentCharge : null;
+  const cents=n=>Math.round(n*100);
+  const comparison=reconcileOxford(snapshot,result);
+  const paid=comparison?cents(comparison.posted):0;
+  const matches=cycle && comparison?.reconciled && paid>=cents(cycle.amount);
+  if(matches) balance=money.format(paid/100)+' posted | '+money.format(amount)+' account balance';
   const heading = property + ' | ' + balance;
   const details = [];
+  if(cycle){
+    details.push('Current assessment ('+cycle.date+'): '+money.format(cycle.amount));
+    if(matches) {
+      details.push('The two assessments less posted payments reconcile to the portal balance. LCM does not identify the allocation.');
+      if(paid>cents(cycle.amount))details.push('Payments exceed this month’s charge by '+money.format((paid-cents(cycle.amount))/100)+'.');
+    }
+    details.push('The following assessment is upcoming.');
+  }
   if (stale) details.push('The last portal reading is out of date.');
-  if (result.status === 'payment_failed') details.push('The ledger reports a payment problem. Review the transaction in the portal.');
+  if (snapshot.ledgerProblem) details.push('Review the ledger for a returned or reversed transaction.');
+  else if (result.status === 'payment_failed') details.push('The ledger reports a payment problem. Review the transaction in the portal.');
   else if (result.paymentConfirmed) details.push('The ledger confirms payment of the monthly assessment.');
   else if (posted) {
     details.push(result.postedExcessCents

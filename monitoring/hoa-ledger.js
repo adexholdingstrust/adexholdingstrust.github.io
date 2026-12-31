@@ -17,15 +17,21 @@ export function lcmSnapshot(rows,now=new Date(),balanceDue=null) {
  const today=localDate(now,'America/Denver');
  const entries=rows.filter(row=>row.length===4&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(row[0])).map(row=>({date:ledgerDate(row[0]),description:row[1],charge:ledgerMoney(row[2]),credit:ledgerMoney(row[3])}));
  const monthly=entries.filter(e=>/^(?:assessment(?:[- ]monthly)?|monthly assessment)$/i.test(e.description.trim())&&e.charge>0);
+ const current=monthly.filter(e=>e.date.slice(0,7)===today.slice(0,7)&&e.date<=today);
  const upcoming=monthly.filter(e=>e.date>today).map(e=>e.date).sort()[0];
  const assessments=upcoming?monthly.filter(e=>e.date===upcoming):monthly.filter(e=>e.date.slice(0,7)===today.slice(0,7));
  if(assessments.length!==1)throw Error('Current assessment cannot be identified uniquely');
  const assessment=assessments[0];
+ const currentCharge=upcoming && current.length===1 ? {date:current[0].date,amount:current[0].charge} : null;
+ const start=currentCharge?.date || assessment.date;
+ const inPeriod=entries.filter(e=>e.date>=start&&e.date<=today);
+ const problem=inPeriod.some(e=>/\b(?:return(?:ed)?|reversal|reversed|nsf|chargeback|failed)\b/i.test(e.description));
+ const refs=new Set();
  // Paylease credits show posted transactions, but do not identify the assessment paid.
- const payleaseCredits=entries.filter(e=>/^Paylease\s+\d+$/i.test(e.description.trim()) &&
-  e.credit>0 && e.charge===0 && e.date>=assessment.date && e.date<=today)
+ const payleaseCredits=inPeriod.filter(e=>/^Paylease\s+\d+$/i.test(e.description.trim()) &&
+  e.credit>0 && e.charge===0 && !refs.has(e.description.trim().toLowerCase()) && refs.add(e.description.trim().toLowerCase()))
   .map(e=>({postedOn:e.date,amount:e.credit}));
- return {kind:'hoa',propertyId:'aurora-oxford-co',provider:'LCM',sourceUrl:'https://lcmpropertymanagement.com/AccountStatus/40583~10533163/?type=Account&active=0',observedAt:now.toISOString(),dueDate:assessment.date,amountDue:assessment.charge,monthlyAssessment:assessment.charge,balanceDue,...(payleaseCredits.length?{payleaseCredits}:{}),payments:[]};
+ return {kind:'hoa',propertyId:'aurora-oxford-co',provider:'LCM',sourceUrl:'https://lcmpropertymanagement.com/AccountStatus/40583~10533163/?type=Account&active=0',observedAt:now.toISOString(),dueDate:assessment.date,amountDue:assessment.charge,monthlyAssessment:assessment.charge,balanceDue,...(currentCharge?{currentCharge}:{}),...(problem?{ledgerProblem:true}:{}),...(payleaseCredits.length?{payleaseCredits}:{}),payments:[]};
 }
 
 export function frontStepsSnapshot(data,now=new Date()) {

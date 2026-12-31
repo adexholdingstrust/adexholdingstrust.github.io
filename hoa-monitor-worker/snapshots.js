@@ -17,7 +17,7 @@ function keys(value, allowed) {
   if(!value || typeof value!=='object' || Array.isArray(value) || Object.keys(value).some(k=>!allowed.includes(k))) throw Error('Invalid fields');
 }
 export function validateSnapshot(value, taxProperties, now = new Date()) {
-  keys(value,['kind','propertyId','provider','sourceUrl','observedAt','sourceUpdatedAt','dueDate','amountDue','balanceDue','payments','monthlyAssessment','annualAssessment','taxYear','autopayScheduled','countySettlement','installments','assessmentScope','paymentOptions','payleaseCredits']);
+  keys(value,['kind','propertyId','provider','sourceUrl','observedAt','sourceUpdatedAt','dueDate','amountDue','balanceDue','payments','monthlyAssessment','annualAssessment','taxYear','autopayScheduled','countySettlement','installments','assessmentScope','paymentOptions','payleaseCredits','currentCharge','ledgerProblem']);
   const hoa=HOA_PROPERTIES[value.propertyId];
   const tax=taxProperties.find(p=>p.propertyId===value.propertyId);
   if(!['hoa','tax'].includes(value.kind) || (value.kind==='hoa'?!hoa:!tax)) throw Error('Unknown property');
@@ -60,12 +60,18 @@ export function validateSnapshot(value, taxProperties, now = new Date()) {
       if(!['navajo-az-10','apache-az-464'].includes(value.propertyId)||!money(proof.postedTotal)||!money(proof.currentYearBalance)||!money(proof.receiptTotal)||!money(proof.taxDetailTotal)||!money(proof.interestAndFees)||proof.postedTotal!==proof.receiptTotal||proof.taxDetailTotal!==value.annualAssessment||Math.round(proof.postedTotal*100)!==Math.round(value.annualAssessment*100)+Math.round(proof.interestAndFees*100)||!validDate(proof.latestReceiptOn)||proof.latestReceiptOn>localDate(new Date(observed),zone))throw Error('Invalid county receipt settlement');
     }else throw Error('Invalid county settlement method');
   }
+  if(value.ledgerProblem!==undefined && (value.ledgerProblem!==true||value.kind!=='hoa'||hoa.provider!=='LCM'))throw Error('Invalid ledger flag');
+  if(value.currentCharge!==undefined){
+    const c=value.currentCharge,today=localDate(new Date(observed),zone);
+    keys(c,['date','amount']);
+    if(value.kind!=='hoa'||hoa.provider!=='LCM'||!validDate(c.date)||c.date>today||c.date.slice(0,7)!==today.slice(0,7)||!money(c.amount)||c.amount<=0||!(value.dueDate>today))throw Error('Invalid current charge');
+  }
   if(value.payleaseCredits!==undefined){
     if(value.kind!=='hoa'||hoa.provider!=='LCM'||!Array.isArray(value.payleaseCredits)||value.payleaseCredits.length>1000||!validDate(value.dueDate))throw Error('Invalid Paylease credits');
     const today=localDate(new Date(observed),zone);
     for(const credit of value.payleaseCredits){
       keys(credit,['postedOn','amount']);
-      if(!money(credit.amount)||credit.amount<=0||!validDate(credit.postedOn)||credit.postedOn<value.dueDate||credit.postedOn>today)throw Error('Invalid Paylease credit');
+      if(!money(credit.amount)||credit.amount<=0||!validDate(credit.postedOn)||credit.postedOn<(value.currentCharge?.date||value.dueDate)||credit.postedOn>today)throw Error('Invalid Paylease credit');
     }
   }
   const references=new Set();
@@ -134,9 +140,11 @@ export function evaluateSnapshot(snapshot,now=new Date()) {
   snapshot.payleaseCredits?.length===1 && snapshot.payleaseCredits[0];
  const postedEnough = posting && posting.postedOn>=snapshot.dueDate && posting.postedOn<=result.asOfDate &&
   Math.round(posting.amount*100)>=Math.round(snapshot.amountDue*100);
- const unresolved=!postedEnough&&!upcoming&&!result.paymentConfirmed&&!coveredBalance&&!ledgerCovered;
+ const unresolved=snapshot.ledgerProblem||!postedEnough&&!upcoming&&!result.paymentConfirmed&&!coveredBalance&&!ledgerCovered;
  const priority=unresolved&&day>=HOA_POLICY.verifyByDay?'important':'routine';
- if(postedEnough){
+ if(snapshot.ledgerProblem&&result.status!=='stale'){
+  result.status='payment_unverified';result.paymentConfirmed=false;result.alertType='payment_verification_due';
+ }else if(postedEnough){
   result.status='payment_unverified';
   result.alertType='payment_posted';
   result.postedExcessCents=Math.round(posting.amount*100)-Math.round(snapshot.amountDue*100);
@@ -152,4 +160,14 @@ export function evaluateSnapshot(snapshot,now=new Date()) {
   result.alertType=result.status==='payment_failed'?'payment_problem':priority==='important'?'payment_review_important':'payment_verification_due';
  }
  return {...result,daysUntilDue:HOA_POLICY.dueDay-day,daysPastDue:day-HOA_POLICY.dueDay,monitoringDueDate,monitoringAmountDue:currentAssessment?snapshot.amountDue:null,dueDateBasis:'owner_monitoring_policy',priority,requiresHumanReview:unresolved,reviewByDate:month+'-'+String(HOA_POLICY.verifyByDay).padStart(2,'0'),pastMonitoringDueDate:day>HOA_POLICY.dueDay};
+}
+
+export function reconcileOxford(snapshot,result){
+ if(snapshot.propertyId!=='aurora-oxford-co'||result.status==='stale'||snapshot.ledgerProblem||!snapshot.payleaseCredits?.length)return null;
+ const cycle=snapshot.currentCharge||{date:snapshot.dueDate,amount:snapshot.amountDue};
+ if(!cycle.date||cycle.date.slice(0,7)!==result.asOfDate.slice(0,7)||!(cycle.amount>0))return null;
+ const cents=n=>Math.round(n*100);
+ const paid=snapshot.payleaseCredits.reduce((total,c)=>total+cents(c.amount),0);
+ const next=snapshot.currentCharge?cents(snapshot.amountDue):0;
+ return {posted:paid/100,charge:cycle.amount,reconciled:Number.isFinite(snapshot.balanceDue)&&cents(cycle.amount)+next-paid===cents(snapshot.balanceDue)};
 }

@@ -1,3 +1,4 @@
+import {billSchedule,billNotice} from './lancaster.js';
 /* Isolated monitoring service. No finance KV binding and no payment initiation. */
 import registry from '../monitoring/county-tax-registry.json' with {type:'json'};
 import {HOA_ALERT_RECIPIENTS} from '../monitoring/hoa-rules.js';
@@ -75,7 +76,7 @@ export async function processSnapshot(env,snapshot,now=new Date(),previous=null)
   if(!result.alertType)return {result,delivery:'none'};
   let key;
   if(snapshot.kind==='hoa') {
-    const signature=JSON.stringify([result.asOfDate,result.status,snapshot.balanceDue,result.priority,result.paymentConfirmed,snapshot.dueDate,snapshot.amountDue,...(snapshot.payleaseCredits||[]).map(c=>c.postedOn+":"+c.amount).sort()]);
+    const signature=JSON.stringify([result.asOfDate,result.status,snapshot.balanceDue,result.priority,result.paymentConfirmed,snapshot.dueDate,snapshot.amountDue,snapshot.currentCharge,snapshot.ledgerProblem,...(snapshot.payleaseCredits||[]).map(c=>c.postedOn+":"+c.amount).sort()]);
     const stateKey='monitor:balance-notice:'+snapshot.propertyId;
     let state=await env.HOA_MONITOR_KV.get(stateKey,'json');
     if(!state||state.signature!==signature){
@@ -117,6 +118,11 @@ export async function runScheduled(env,now=new Date()) {
       const snapshot=await env.HOA_MONITOR_KV.get(snapshotKey(kind,propertyId),'json');
       if(snapshot)await processSnapshot(env,snapshot,now);
       else {
+        const bill=await billSchedule(env,propertyId,now);
+        if(bill){
+          await deliver(env,['annual-bill',propertyId,bill.taxYear,bill.next.dueDate,bill.event].join(':'),billNotice(bill),now);
+          checked++;continue;
+        }
         missing++;
         missingRecords.push(kind+': '+propertyId);
       }

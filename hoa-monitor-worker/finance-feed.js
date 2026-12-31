@@ -1,5 +1,6 @@
+import {billSchedule} from './lancaster.js';
 import registry from '../monitoring/county-tax-registry.json' with {type:'json'};
-import {HOA_PROPERTIES,evaluateSnapshot} from './snapshots.js';
+import {HOA_PROPERTIES,evaluateSnapshot,reconcileOxford} from './snapshots.js';
 export const FINANCE_ORIGIN='https://adexholdings.com';
 const ids={ 'aurora-oxford-co':'co-condo','aurora-hoye-co':'co-townhouse','fallbrook-ca':'ca-sfh-fallbrook' };
 export async function financeSummary(env,now=new Date()) {
@@ -8,11 +9,21 @@ export async function financeSummary(env,now=new Date()) {
  const records=[];
  for(const {kind,propertyId} of properties){
   const s=await env.HOA_MONITOR_KV.get(`monitor:snapshot:${kind}:${propertyId}`,'json');
-  if(!s){records.push({kind,propertyId,financeId:ids[propertyId]||propertyId,status:'missing',fresh:false,paymentConfirmed:false});continue;}
+  if(!s){
+    const b=await billSchedule(env,propertyId,now);
+    if(b){
+      records.push({kind,propertyId,financeId:propertyId,status:'payment_unverified',fresh:false,paymentConfirmed:false,
+       billOnly:true,observedAt:b.verifiedOn+'T12:00:00.000Z',taxYear:b.taxYear,annualAssessment:b.annualAssessment,
+       dueDate:b.next.dueDate,installmentAmount:b.next.amount,balanceDue:null,sourceOrigin:'https://ttc.lacounty.gov'});
+      continue;
+    }
+    records.push({kind,propertyId,financeId:ids[propertyId]||propertyId,status:'missing',fresh:false,paymentConfirmed:false});continue;}
   const observed=Date.parse(s.observedAt),fresh=Number.isFinite(observed)&&now-observed<=48*3600000&&observed<=now.getTime()+60000;
   const result=evaluateSnapshot(s,now);
   const record={kind,propertyId,financeId:ids[propertyId]||propertyId,status:result.status,fresh,paymentConfirmed:fresh&&result.paymentConfirmed===true,observedAt:s.observedAt,sourceOrigin:new URL(s.sourceUrl).origin,balanceDue:s.balanceDue,dueDate:s.dueDate};
   if(kind==='hoa'){record.monitoringDueDate=result.monitoringDueDate;record.reviewByDate=result.reviewByDate;record.priority=result.priority;}
+  const comparison=reconcileOxford(s,result);
+  if(fresh && comparison) record.oxfordCycle=comparison;
   if(s.sourceUpdatedAt!==undefined)record.sourceUpdatedAt=s.sourceUpdatedAt;
   if(s.monthlyAssessment!==undefined)record.monthlyAssessment=s.monthlyAssessment;
   if(s.annualAssessment!==undefined)record.annualAssessment=s.annualAssessment;
