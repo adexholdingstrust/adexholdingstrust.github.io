@@ -34,3 +34,9 @@ for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.b
 console.log('Verified deployed revision, summary bindings and schedule');
 
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
+
+const start=src.indexOf('if (url.pathname === "/finance-api/financials"');
+const at=src.indexOf('if(url.searchParams.get("view")==="hoa-snapshots")',start);
+assert.ok(start>0&&at>start&&at-start<320);
+console.log('Route shape',src.slice(start,at).replace(/\s+/g,' ').replace(/[a-zA-Z0-9_.-]{24,}/g,'…'));
+console.log('Handler',src.match(/async fetch\s*\([^)]*\)/)?.[0],previous);
