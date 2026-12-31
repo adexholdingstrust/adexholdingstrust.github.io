@@ -1,7 +1,7 @@
 export function adexNotice(body, event, inventory, now = new Date()) {
   const type = body.eventType;
   const pages = new Map(Object.entries({
-    '/':'Home','/index.html':'Home','/properties.html':'Rental properties','/lands.html':'Land listings',
+    '/investors.html':'Investor relations','/portfolio.html':'Portfolio','/':'Home','/index.html':'Home','/properties.html':'Rental properties','/lands.html':'Land listings',
     '/about.html':'About Adex','/contact.html':'Contact','/tenant-faq.html':'Tenant FAQ',
     '/tenant-portal.html':'Tenant portal','/careers-vendors.html':'Careers and vendors','/privacy.html':'Privacy'
   }));
@@ -12,7 +12,12 @@ export function adexNotice(body, event, inventory, now = new Date()) {
   if (type === 'page_view' && pages.has(path)) {
     category = 'Website visit';
     title = pages.get(path);
-    key = title;
+    if (['/investors.html','/portfolio.html','/','/index.html'].includes(path)) {
+      if(data.interest==='pdf'){category='Portfolio download requested';title='Portfolio summary'}
+      if(data.interest==='email'){category='Partnership inquiry started';title='Email link selected'}
+      if(data.interest==='phone'){category='Partnership inquiry started';title='Phone link selected'}
+    }
+    key = category+' '+title;
   } else if (type === 'view_land' || type === 'view_rental') {
     const item = list.find(x=>x.id===(body.id || data.id));
     if (!item) return;
