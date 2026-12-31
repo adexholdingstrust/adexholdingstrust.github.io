@@ -107,7 +107,7 @@
       opacity: 0.92;
     }
   </style>
-<link rel="stylesheet" href="/assets/workspace.css?v=1"></head>
+<link rel="stylesheet" href="/assets/workspace.css?v=2"></head>
 
 <body data-page="financials">
 
@@ -159,7 +159,7 @@
     <h2 class="groupLabel">Operating expenses</h2><div><label for="maintenance">Maintenance</label>
     <input id="maintenance" type="number" step="0.01" /></div>
 
-    <div><label for="tax">Taxes</label>
+    <div><label for="tax">Annual property taxes</label>
     <input id="tax" type="number" step="0.01" /></div>
 
     <h2 class="groupLabel">Lease & deposit</h2><div><label for="rentStart">Lease Start</label>
@@ -171,13 +171,13 @@
     <div><label for="deposit">Security/Down Payment</label>
     <input id="deposit" type="number" step="0.01" /></div>
 
-   <button type="button" onclick="saveFinancials()">Save financials</button>
+   <p class="wide" role="status" id="saveStatus">Select a property to load its financials.</p><button id="saveEntry" disabled type="button" onclick="saveFinancials()">Save financials</button>
   </div>
 </div>
 
 <!-- DATA + LOGIC -->
 <script src="/assets/financials.js?v=private1"></script>
-<script src="/finance.js?v=private1"></script>
+<script src="/finance.js?v=private2"></script>
 
 </body>
 </html>

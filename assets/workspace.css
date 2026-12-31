@@ -60,3 +60,18 @@ body[data-page=financials] .card button{margin-top:18px}
 }
 }
 @media print{.workNav,#investorAccess{display:none!important}}
+@media screen{
+body canvas#geoChart,body canvas#engagementChart{background:#122e41;border-radius:12px}
+#propertyModal{border:none;border-radius:14px;max-width:min(92vw,760px);padding:26px;color:#183449;background:white}
+#propertyModal::backdrop{background:#0f273ab3}
+#propertyModal form{text-align:right}
+.modalGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.modalItem{padding:14px;background:#f3f6f7;border-radius:8px}
+.modalValue{font-size:18px;font-weight:650}
+#financeBody tr:focus-visible{outline-offset:-3px}
+}
+#breakdown.compact :is(thead,tbody) tr>:is(:nth-child(n+3):nth-child(-n+6),:nth-child(n+9)),#breakdown.compact .spacer{display:none}
+#breakdown.compact table{min-width:0}
+#breakdown.annual :is(thead,tbody) tr>:not(:first-child,:nth-child(9)){display:none}
+#breakdown.annual tfoot{display:none}
+#breakdown.annual table{min-width:0}

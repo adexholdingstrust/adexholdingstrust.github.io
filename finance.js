@@ -384,6 +384,9 @@ function onPropertySelect() {
   SELECTED = new Set(values);
 
   if (values.length === 1) loadFinancialsIntoForm(values[0]);
+  else if(PAGE==="financials")loadFinancialsIntoForm("");
+  if(PAGE==="financials")document.getElementById("saveEntry").disabled=READ_ONLY||values.length!==1;
+  if(PAGE==="financials")$("saveStatus").textContent=READ_ONLY?"Read-only access.":values.length?"Review the selected property before saving.":"Select a property to load its financials.";
 
   renderTable();
   renderHOATable();
@@ -551,13 +554,14 @@ function openPropertyModal(property) {
     </div>
   `;
 
-  $("propertyModal").style.display = "block";
+  if ($("propertyModal").showModal) $("propertyModal").showModal();
+  else $("propertyModal").style.display = "block";
 }
 
 function closePropertyModal() {
   const m = $("propertyModal");
   if (!m) return;
-  m.style.display = "none";
+  if (m.close) m.close(); else m.style.display = "none";
 }
 
 document.addEventListener("keydown", (e) => {
@@ -635,6 +639,8 @@ const stressDisplay =
      
     tr.style.cursor = "pointer";
     tr.onclick = () => openPropertyModal(p);
+    tr.tabIndex = 0;
+    tr.onkeydown = e => { if(e.target===tr && e.key==='Enter')openPropertyModal(p) };
 
     tr.innerHTML = `
   <td>${p.name}</td>
@@ -795,10 +801,11 @@ function openEditor(id) {
 function closeEditor() {
   const m = $("modal");
   if (!m) return;
-  m.style.display = "none";
+  if (m.close) m.close(); else m.style.display = "none";
 }
 
 async function saveFinancials() {
+  if(READ_ONLY||!$("propertySelect")?.value||$("propertySelect").value!==$("editId")?.value)return;
   const requiredIds = [
     "rent","mortgage","hoa","hoaCompany","hoaWebsite","hoaPhone","hoaEmail",
     "maintenance","tax","rentStart","rentEnd","deposit"
@@ -864,6 +871,7 @@ hoaInfo: {
   }
 
   await loadFinancials();
+  if($("saveStatus"))$("saveStatus").textContent="Financials saved for "+(PROPERTIES.find(p=>p.id===propertyId)?.name||propertyId)+".";
   closeEditor();
   renderTable();
   renderHOATable();

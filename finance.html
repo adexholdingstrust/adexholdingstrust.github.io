@@ -443,7 +443,7 @@ tr {
 }
 
 </style>
-<link rel="stylesheet" href="/assets/workspace.css?v=1"></head>
+<link rel="stylesheet" href="/assets/workspace.css?v=2"></head>
 
 <body data-page="finance">
 <div class="wrap"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html" aria-current="page">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
@@ -477,22 +477,17 @@ tr {
 
     <div>
       <label style="font-size:12px;opacity:.6">Properties</label>
-      <select id="propertySelect" multiple onchange="onPropertySelect()"></select>
+      <select id="propertySelect" multiple aria-label="Properties"></select>
       <div style="display:flex;gap:8px;margin-top:8px">
         <button onclick="selectAllProperties()">Select All</button>
         <button onclick="clearAllProperties()">Clear All</button>
       </div>
     </div>
 
-    <select id="modeToggle" onchange="renderTable()">
-      <option value="operator">Operator View</option>
-      <option value="investor">Investor View</option>
-    </select>
-
-    <select id="viewMode" onchange="renderTable()">
-      <option value="month">Monthly</option>
-      <option value="year">Yearly</option>
-    </select>
+    <div><label for="modeToggle">Breakdown</label><select id="modeToggle" onchange="document.getElementById('breakdown').classList.toggle('compact',this.value==='compact');document.getElementById('breakdown').classList.toggle('annual',this.value==='annual')">
+      <option value="full">Full details</option><option value="compact">Monthly cash flow</option><option value="annual">Annualized net</option>
+    </select></div>
+    <div><label for="activeMonth">Month · clear for baseline</label><input type="month" id="activeMonth" onchange="renderTable()"></div>
   </div>
 </div>
 
@@ -524,8 +519,8 @@ tr {
   </div>
 </div>
 <!-- FINANCIAL BREAKDOWN -->
-<div class="card">
-  <div class="cardHead">Financial Breakdown</div>
+<div class="card" id="breakdown">
+  <div class="cardHead">Property breakdown · Select a row for monthly details</div>
   <div class="cardBody">
     <table>
       <thead>
@@ -551,10 +546,10 @@ tr {
         <tr>
           <td>Totals</td>
           <td id="totalRent">—</td>
-          <td colspan="4"></td>
+          <td class="spacer" colspan="4"></td>
           <td id="totalExpenses">—</td>
           <td id="totalNet">—</td>
-          <td colspan="5"></td>
+          <td class="spacer" colspan="6"></td>
         </tr>
       </tfoot>
     </table>
@@ -584,9 +579,10 @@ tr {
   Page <span class="pageNumber"></span> • Confidential • Adex Holdings Trust
 </footer>
 
+<dialog id="propertyModal" aria-labelledby="modalTitle"><form method="dialog"><button aria-label="Close details">Close</button></form><h2 id="modalTitle"></h2><div id="modalContent"></div></dialog>
 <script src="/assets/financials.js?v=private1"></script>
 <script src="/finance-live.js"></script>
-<script src="/finance.js?v=private1"></script>
+<script src="/finance.js?v=private2"></script>
 
 </body>
 </html>
