@@ -1,0 +1,48 @@
+name: Retire historical financial snapshots
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-snapshots.yml']
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: github.actor == 'adexholdingstrust' && github.event.before == '9816f9717e376f912ae4a17730823236264465f7' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          echo 'git-filter-repo==2.47.0 --hash=sha256:2cd04929b9024e83e65db571cbe36aec65ead0cb5f9ec5abe42158654af5ad83' > requirements.txt
+          python -m pip install --require-hashes --no-deps -r requirements.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          gh auth setup-git
+          url=https://github.com/$GITHUB_REPOSITORY.git
+          git clone --quiet --bare --no-tags "$url" work.git
+          cd work.git
+          test "$(git rev-parse main)" = "$GITHUB_SHA"
+          test "$(git rev-parse main^)" = '9816f9717e376f912ae4a17730823236264465f7'
+          tree=$(git rev-parse main^{tree})
+          heads(){ git for-each-ref --format='%(objectname) %(refname)' refs/heads | sort; }
+          heads > ../leases
+          git update-ref refs/heads/main HEAD^ "$GITHUB_SHA"
+          test "$(heads | sha256sum | cut -c1-64)" = 4a24e4ad0f259aa4628b87182b6f2ce84bd5a49660c79da0632cf4ddd06c4e82
+          git rev-list --objects --branches | cut -d' ' -f1 | sort | awk 'BEGIN{split("153,219,269,506,561,700,778,791,884,1300,1573,1629,1892,1958,2029,2166,2272,2323,2421,2435,2456,2742",a,",");for(i in a)b[a[i]]=1} NR in b' > ../ids
+          echo 'd177f827f3e9333865716736ae4d16f26dcf251d2b9491b1541d79cc264c69e2  ../ids' | sha256sum -c -
+          git filter-repo --force --strip-blobs-with-ids ../ids --message-callback 'return __import__("re").sub(rb"\$[0-9,.]+",b"[private]",message)' --no-gc
+          test "$(heads | sha256sum | cut -c1-64)" = bde7fdbb481aad6ec2caf9e63e2c26c88363ca8ed7217f5014476b3a6c184565
+          test "$(git rev-parse main^{tree})" = a896fc9f90931be740b143d180393b5629ea0cc6
+          git cat-file -e "$tree"
+          tip=$(git -c user.name=adexholdingstrust -c user.email=251386522+adexholdingstrust@users.noreply.github.com commit-tree "$tree" -p main -m 'Retire historical financial snapshots')
+          git update-ref refs/heads/main "$tip"
+          leases=()
+          refs=()
+          while read -r old ref; do
+            leases+=("--force-with-lease=$ref:$old")
+            refs+=("$ref:$ref")
+          done < ../leases
+          git push --atomic "${leases[@]}" "$url" "${refs[@]}"
