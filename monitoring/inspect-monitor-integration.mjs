@@ -15,19 +15,11 @@ console.log(JSON.stringify({zoneAccess:matching.map(z=>({id:z.id,name:z.name})),
 if(matching.length===1){const routes=await get(`/zones/${matching[0].id}/workers/routes`);console.log(JSON.stringify({routes:Array.isArray(routes)?routes.map(r=>({pattern:r.pattern,script:r.script})):{httpStatus:routes.httpStatus||null}}));}
 
 const production=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/adex-trust-security`,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(25000)});
-if(production.ok){const source=await production.text();
-const at=source.indexOf('Adex Public View');
-const block=source.slice(at-1900,at+1100);
-const handler=source.lastIndexOf('track-public',at);
-console.log('Notification structure',JSON.stringify({
- format:production.headers.get('content-type').split(';')[0],
- modules:source.match(/filename="[\w./-]+"/g)?.length,
- distance:at-handler, count:source.split('Adex Public View').length-1,
- calls:[...new Set(block.match(/\b(?:send|notify|log|track|save|handle|record|write|store|queue|insert|build|format|sanitize|escape|is|public|push|append|waitUntil|json)\w*(?=\()/gi))],
- fields:[...new Set(block.match(/\b(?:body|event|data|request|env|payload)\.[a-zA-Z0-9_.]+/g))],
- vars:[...block.matchAll(/\b(?:let|const|function)\s+(\w+)/g)].map(m=>m[1]),
- markers:[...block.matchAll(/view_land|view_rental|track-public|if\s*\(|return |await |subject:|html:|text:|Adex Public View|Public Property View|catch\s*[\{\(]/g)].map(m=>[m[0],m.index-1900])
-}));
+if(production.ok){const source=await production.text();const at=source.indexOf('Adex Public View');
+const form=await new Response(source,{headers:{'content-type':production.headers.get('content-type')}}).formData();
+const ver=await get('/accounts/'+account+'/workers/scripts/adex-trust-security/deployments');
+console.log('Integration details',JSON.stringify({keys:[...form.keys()].filter(k=>/^[a-zA-Z0-9_.-]+$/.test(k)),sizes:[...form.values()].map(v=>v.size||v.length),ct:[...form.values()].map(v=>v.type),settings:Object.keys(settings),bindings:[...new Set(settings.bindings.map(b=>b.type))],compat:settings.compatibility_date,active:ver.deployments?.[0]?.versions?.length,
+shape:source.slice(at-354,at).replace(/[^a-zA-Z0-9_.]/g,' ').trim().split(/\s+/).filter(s=>s.length<30),tail:source.slice(at+380,at+470).replace(/[a-zA-Z0-9]+/g,'X'),send:source.match(/function sendEmailAlert\s*\([\w, ]*\)/)?.[0],guard:source.match(/function \w+\([^)]{1,75}\)\s*\{[^{}]{0,120}alertKey/g)?.length,hash:(await import('node:crypto')).createHash('sha256').update([...form.values()].map(v=>v.size||v.length).join()).digest('hex')}));
 const domains=[...new Set(source.match(/[a-z0-9-]+\.cloudflareaccess\.com/gi)||[])];console.log(JSON.stringify({productionAccessDomains:domains,signatureVerificationPresent:/crypto\.subtle\.verify|jwtVerify|verifyJwt|verifyJWT|createRemoteJWKSet/.test(source)}));}else console.log(JSON.stringify({productionSourceHttpStatus:production.status}));
 const policies=await get(`/accounts/${account}/access/apps/bde4d1da-960f-49dd-9f6b-b1b69228ba26/policies`);
 console.log(JSON.stringify({financePolicyMetadata:Array.isArray(policies)?policies.map(p=>({id:p.id,decision:p.decision,includeTypes:(p.include||[]).flatMap(x=>Object.keys(x)),requireTypes:(p.require||[]).flatMap(x=>Object.keys(x)),excludeTypes:(p.exclude||[]).flatMap(x=>Object.keys(x))})):{httpStatus:policies.httpStatus||null}}));
