@@ -32,13 +32,16 @@ assert.ok(before.some(s=>s.cron==='*/2 * * * *'));
 const settings=await api('/settings');
 for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.bindings.some(b=>b.name===name));
 console.log('Verified deployed revision, summary bindings and schedule');
-
-const account=root.split('/workers/')[0];
-for(const endpoint of ['/d1/database','/storage/kv/namespaces','/r2/buckets']){
- const r=await fetch(account+endpoint,{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
- console.log('Portal capability',endpoint,r.status);
-}
-const pos=src.lastIndexOf('/admin/events');
-console.log('Portal routing',JSON.stringify(src.slice(pos-60,pos+175).replace(/[^a-zA-Z0-9 ().=;{}'"/_!\n]/g,' ')));
-console.log('Portal bindings',settings.bindings.map(b=>b.type).join(','),src.match(/(?:const|let) url = [^;]+;/g)?.map(s=>s.slice(0,70)).filter(x=>x.includes('request.url')));
-console.log('Portal gate',JSON.stringify(src.slice(src.indexOf('function requireAccessIdentity(')).split('\n}')[0].match(/requireAccessIdentity|verify\w+|email|jwt|aud|allowed|return|env\.\w+|isAdmin/gi)));
+const source="import { DurableObject } from 'cloudflare:workers';\nexport class InvestorVault extends DurableObject {async fetch(){return new Response(null,{status:403})}}\nexport default {fetch(){return new Response(null,{status:404})}};";
+const vaultRoot=root.replace(/adex-trust-security$/,'adex-investor-vault');
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const status=await fetch(vaultRoot+'/settings',{headers});
+console.log('Portal service status',status.status);
+if(status.status!==404)throw Error('Expected unused service');
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'vault.js',compatibility_date:'2026-01-01',bindings:[],migrations:{new_tag:'v1',steps:[{new_sqlite_classes:['InvestorVault']}]}}));
+form.set('vault.js',new Blob([source],{type:'application/javascript+module'}),'vault.js');
+const r=await fetch(vaultRoot,{method:'PUT',body:form,headers});
+const out=await r.json();
+console.log('Portal service',r.status,out.success,out.errors?.map(x=>x.message.slice(0,160)));
+if(!out.success)throw Error('Vault service unavailable');
