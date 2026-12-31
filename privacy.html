@@ -74,42 +74,12 @@
       }
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/public.css?v=1"></head>
 
 <body>
   <div class="container">
 
-    <div class="nav">
-      <a class="brand" href="index.html" aria-label="Home">
-        <img src="assets/logo.png" alt="Adex Holdings Trust logo" />
-        <div>
-          <div class="title">ADEX HOLDINGS TRUST</div>
-          <div class="subtitle">Residential rentals & land holdings</div>
-        </div>
-      </a>
-
-      <!-- MOBILE ADD: HAMBURGER -->
-      <button
-        class="navToggle"
-        id="navToggle"
-        aria-label="Toggle navigation"
-        style="display:none"
-      >
-        ☰
-      </button>
-
-      <div class="navlinks" id="navLinks">
-        <a href="index.html">About</a>
-        <a href="properties.html">Rental Properties</a>
-        <a href="lands.html">Lands</a>
-        <a href="tenant-portal.html">Tenant Portal</a>
-        <a href="tenant-faq.html">Tenant FAQ</a>
-        <a href="careers-vendors.html">Careers / Vendors</a>
-        <a href="privacy.html" style="color:var(--text);border-color:var(--line)">
-          Privacy & Legal
-        </a>
-      </div>
-    </div>
+    <header class="mast"><a class="mark" href="index.html"><img src="/assets/logo.png" alt="" width="52" height="52">Adex Holdings Trust</a><button type="button" aria-expanded="false" aria-controls="menu" id="openMenu">Menu ☰</button><nav id="menu"><a href="index.html">Home</a><a href="portfolio.html">Portfolio</a><a href="properties.html">Rentals</a><a href="lands.html">Land</a><a href="investors.html">Investor Relations</a><a href="about.html">About</a><a href="tenant-portal.html">Tenant Portal</a></nav></header>
 
     <div class="card" style="margin-top:18px">
       <div class="kicker">Privacy & Legal</div>
@@ -133,7 +103,7 @@
       <p>We record public pages, listing and map selections, rental and land filters, visit times, and estimated active time. The timer pauses when the window loses focus, the tab is hidden, or there has been no interaction for one minute. After 30 minutes of inactivity, the next activity starts a new visit.</p>
       <p>We may receive the referring website’s domain, campaign labels in links, device and browser information, IP address, and approximate city, region and country. A missing source may appear as direct traffic. Our analytics do not collect the content of your messages, passwords, or individual keystrokes.</p>
       <h3>Who receives this information</h3>
-      <p>Cloudflare processes traffic, site analytics, and security logs. Authorized Adex staff can review visit histories. Brevo delivers internal alerts about visits, searches and listings, plus a summary with a shortened visitor ID after inactivity. Journey records expire 30 days after completion. Email copies and separate security and operational logs have their own retention periods and may remain longer.</p>
+      <p>Cloudflare processes traffic, site analytics, and security logs. Authorized Adex staff can review visit histories. Brevo delivers internal alerts about visits, searches, listings, portfolio download requests and investor email or phone link clicks. Link clicks indicate intent only. We do not collect message contents through these alerts. Brevo also sends a summary with a shortened visitor ID after inactivity. Journey records expire 30 days after completion. Email copies and separate security and operational logs have their own retention periods and may remain longer.</p>
       <h3>Your choices</h3>
       <label style="display:flex;align-items:center;gap:12px;padding:16px;border:1px solid #b29156;border-radius:10px"><input type="checkbox" style="width:22px;height:22px" id="visitorChoice">Turn off visitor analytics and activity alerts in this browser</label>
       <p id="choiceStatus" role="status">We honor Global Privacy Control automatically. Turning analytics off removes this browser’s visitor ID and stops future activity reporting. It does not erase earlier records or prevent necessary security logging. Clearing site storage may reset your choice.</p>
@@ -169,35 +139,7 @@
       </ul>
     </div>
 
-    <div class="footer">
-      <div class="hr"></div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div>
-          <div><b>Adex Holdings Trust</b></div>
-          <div class="small">
-            Email:
-            <a href="mailto:tenantservices@adexholdings.com">
-              tenantservices@adexholdings.com
-            </a>
-            • Phone:
-            <a href="tel:+19494154633">949-415-4633</a>
-          </div>
-          <div class="small">© 2025 Adex Holdings Trust. All rights reserved.</div>
-        </div>
-
-        <div class="small" style="text-align:right;max-width:520px">
-          <div>
-            <a href="privacy.html">Privacy</a> •
-            <a href="privacy.html#terms">Terms</a> •
-            <a href="privacy.html#disclaimer">Disclaimer</a>
-          </div>
-          <div>
-            Information on this site is provided for general informational purposes
-            and does not constitute legal or financial advice.
-          </div>
-        </div>
-      </div>
-    </div>
+    <footer class="base"><div><strong>Adex Holdings Trust</strong><br><a href="mailto:tenantservices@adexholdings.com">tenantservices@adexholdings.com</a> · <a href="tel:+19494154633">949-415-4633</a></div><div><a href="contact.html">Contact</a><a href="tenant-faq.html">Tenant FAQ</a><a href="careers-vendors.html">Careers &amp; Vendors</a><a href="privacy.html">Privacy</a><a href="privacy.html#terms">Terms</a><a href="privacy.html#disclaimer">Disclaimer</a></div><div>© <span id="year">2026</span> Adex Holdings Trust. All rights reserved. Information is provided for general purposes and does not constitute legal or financial advice.</div></footer>
 
   </div>
 
@@ -208,7 +150,7 @@
   ></div>
 
   <script src="assets/data.js"></script>
-  <script src="assets/app.js?v=24fdcb95cb1b"></script>
+  <script src="assets/app.js?v=adexIR1"></script>
 
   <!-- =========================
        MOBILE NAV SCRIPT (ADD)
@@ -239,5 +181,5 @@
   })();
   </script>
 
-</body>
+<script src="/assets/public.js?v=1"></script></body>
 </html>

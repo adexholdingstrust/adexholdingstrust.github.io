@@ -4,7 +4,7 @@
 "use strict";
 
 const visitTracker = (function visitorTracker(){
-  const allowed=['/','/index.html','/properties.html','/lands.html','/property.html','/land.html','/contact.html','/about.html','/tenant-portal.html','/tenant-faq.html','/privacy.html','/careers-vendors.html'];
+  const allowed=['/investors.html','/portfolio.html','/','/index.html','/properties.html','/lands.html','/property.html','/land.html','/contact.html','/about.html','/tenant-portal.html','/tenant-faq.html','/privacy.html','/careers-vendors.html'];
   const idKey='adex.visitor.v1', optKey='adex.noAnalytics', limit=1800000;
   let state, page, active=0, last=Date.now(), input=last, sent=0;
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};

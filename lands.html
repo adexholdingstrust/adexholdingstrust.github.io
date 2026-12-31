@@ -82,7 +82,7 @@
       }
     }
   </style>
-</head>
+<link rel="stylesheet" href="/assets/public.css?v=1"></head>
 
 <body>
   <div class="container">
@@ -90,35 +90,7 @@
     <!-- =========================
          NAV
     ========================== -->
-    <div class="nav">
-      <a class="brand" href="index.html" aria-label="Home">
-        <img src="assets/logo.png" alt="Adex Holdings Trust logo" />
-        <div>
-          <div class="title">ADEX HOLDINGS TRUST</div>
-          <div class="subtitle">Residential rentals & land holdings</div>
-        </div>
-      </a>
-
-      <!-- MOBILE ADD: HAMBURGER -->
-      <button
-        class="navToggle"
-        id="navToggle"
-        aria-label="Toggle navigation"
-        style="display:none"
-      >
-        ☰
-      </button>
-
-      <div class="navlinks" id="navLinks">
-        <a href="index.html">About</a>
-        <a href="properties.html">Rental Properties</a>
-        <a href="lands.html" style="color:var(--text);border-color:var(--line)">Lands</a>
-        <a href="tenant-portal.html">Tenant Portal</a>
-        <a href="tenant-faq.html">Tenant FAQ</a>
-        <a href="careers-vendors.html">Careers / Vendors</a>
-        <a href="privacy.html">Privacy & Legal</a>
-      </div>
-    </div>
+    <header class="mast"><a class="mark" href="index.html"><img src="/assets/logo.png" alt="" width="52" height="52">Adex Holdings Trust</a><button type="button" aria-expanded="false" aria-controls="menu" id="openMenu">Menu ☰</button><nav id="menu"><a href="index.html">Home</a><a href="portfolio.html">Portfolio</a><a href="properties.html">Rentals</a><a href="lands.html" aria-current="page">Land</a><a href="investors.html">Investor Relations</a><a href="about.html">About</a><a href="tenant-portal.html">Tenant Portal</a></nav></header>
 
     <div class="card" style="margin-top:18px">
       <div class="kicker">Land Holdings</div>
@@ -138,42 +110,14 @@
       <div class="hr"></div>
     </div>
 
-    <div class="footer">
-      <div class="hr"></div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div>
-          <div><b>Adex Holdings Trust</b></div>
-          <div class="small">
-            Email:
-            <a href="mailto:tenantservices@adexholdings.com">
-              tenantservices@adexholdings.com
-            </a>
-            • Phone:
-            <a href="tel:+19494154633">949-415-4633</a>
-          </div>
-          <div class="small">© 2025 Adex Holdings Trust. All rights reserved.</div>
-        </div>
-
-        <div class="small" style="text-align:right;max-width:520px">
-          <div>
-            <a href="privacy.html">Privacy</a> •
-            <a href="privacy.html#terms">Terms</a> •
-            <a href="privacy.html#disclaimer">Disclaimer</a>
-          </div>
-          <div>
-            Information on this site is provided for general informational purposes
-            and does not constitute legal or financial advice.
-          </div>
-        </div>
-      </div>
-    </div>
+    <footer class="base"><div><strong>Adex Holdings Trust</strong><br><a href="mailto:tenantservices@adexholdings.com">tenantservices@adexholdings.com</a> · <a href="tel:+19494154633">949-415-4633</a></div><div><a href="contact.html">Contact</a><a href="tenant-faq.html">Tenant FAQ</a><a href="careers-vendors.html">Careers &amp; Vendors</a><a href="privacy.html">Privacy</a><a href="privacy.html#terms">Terms</a><a href="privacy.html#disclaimer">Disclaimer</a></div><div>© <span id="year">2026</span> Adex Holdings Trust. All rights reserved. Information is provided for general purposes and does not constitute legal or financial advice.</div></footer>
 
   </div>
 
   <div id="toast" class="notice" style="display:none;position:fixed;right:18px;bottom:18px;max-width:520px"></div>
 
   <script src="assets/data.js"></script>
-  <script src="assets/app.js?v=24fdcb95cb1b"></script>
+  <script src="assets/app.js?v=adexIR1"></script>
 
   <!-- =========================
        MOBILE NAV SCRIPT (ADD)
@@ -204,5 +148,5 @@
   })();
   </script>
 
-</body>
+<script src="/assets/public.js?v=1"></script></body>
 </html>

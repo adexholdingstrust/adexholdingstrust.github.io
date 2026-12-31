@@ -1,0 +1,17 @@
+name: Public portfolio checks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['*.html','assets/public.*','monitoring/check-public.py','.github/workflows/check-public.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install playwright
+      - run: python monitoring/check-public.py
