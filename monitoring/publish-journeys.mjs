@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='e1978168749b5b4adaf1b15112105921539b0f2129872d92d929560f40430ac7';
+const pin='2de2e81a788b1b2192f7b33a4e8bafcb754212ba5942021998c0ed006ee857dd';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -42,7 +42,7 @@ const form=new FormData();
 form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,
  bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Adex private visitor activity and idle summaries'}}));
 form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v=await api('/versions',form);
+const v={id:'c63f56bf-5cbf-4ef8-ac00-f400995603e1'};assert.equal(hash(code),pin);
 console.log('Staged revision',v.id);
 await new Promise(resolve=>setTimeout(resolve,4000));
 const details=await api('/versions/'+v.id);
