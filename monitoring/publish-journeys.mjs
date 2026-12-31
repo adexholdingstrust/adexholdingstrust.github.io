@@ -37,12 +37,26 @@ assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
 
-import {acquisitionRequest} from './acquisition.mjs';
-import {spawnSync} from 'node:child_process';
-const catalog=JSON.parse(src.split('if(url.searchParams.get("view")==="property-metadata")return Response.json(')[1].split(',{headers:{"Cache-Control":"private, no-store"')[0]);
-const all=[...catalog.rentals,...catalog.lands];
-console.log('Portfolio count',all.length);
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const kv=async (key,method='GET',body,query='')=>{
+ const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
+ if(!r.ok)throw Error('Storage '+r.status);
+ return r.text();
+};
+const temp='monitor:setup:loan-v2';
 
-const ids=["co-townhouse","co-condo","ca-sfh-fallbrook","lagos-sterling-greenbay-apt7","lagos-ibudo-wura-house63","pahrump-nv-232","apache-az-464","navajo-az-10","elko-nv-10a-1","elko-nv-10a-2","iron-ut-113","modena-ut-112","lancaster-ca-253","lancaster-ca-210","valencia-nm-rge-1","valencia-nm-rancho-215"];
-console.log('Portfolio count missing',ids.filter(id=>!all.some(p=>p.id===id)).join(','),'extra',all.filter(p=>!ids.includes(p.id)).length);
-console.log('Portfolio count mortgage fields',Object.keys(all[0].Mortgage||{}).join(','));
+import {privateDecrypt} from 'node:crypto';
+const data=JSON.parse(privateDecrypt({key:await kv(temp),oaepHash:'sha256'},Buffer.from('fY67deWM9EJb5JJqVr+N2qtLXJO8zgwSeCxNqC9x6Va9A1dJGxsDemEr5jCsi1J4GzYKBZye3U2+8KFxc5uuJM8/IyMpz/awC2jSFnElwHVvgUi3eYtJAtntT9bwM4E1bp/2gcqUCegGh/kF+XDYd60uz1AP3tx+kkbEdJ+2d3DoQHqMqLMXnOLYPpksftwrRdlP7KPcTEtKTRDOLEEH1bfEQOdPRVxivFiBdVGzJJGN4c6q3S+oFrTQTdObcitkSuZyh5Gd5Ix3cIbnuO9q5QRAaUYKiMrEKlFYDRD8jz8xWQZW5jcoZR/q4kFg02ak7frxkwfX9/2nQu5y1k/MWd7kIry1JgL7rQeOaG6NN1XTvmSVb/E0W6GFsJ/BTy+HJG/t+iV5nz7Vv566D/ukUH75slzSGXRg2wtp/Q8KQSLJNV7MzBX03Sg/anKmG/GtP0HIc3ln475O7XD/mGLz7LBv5TJqfpdy9QHWt2M6Dr1WBrAW9LW109aXACREK3f8','base64')).toString());
+const records={};
+for(const [id,principal,monthly,apr,fee,asOf] of data){
+ assert.ok(principal>=0&&monthly>0);
+ records[id]={principal,monthly,apr,fee,asOf};
+}
+const key='monitor:loan-baseline:v1';
+await kv(key,'PUT',JSON.stringify(records));
+if(await kv(key)!==JSON.stringify(records))throw Error('Readback failed');
+await kv(temp,'DELETE');
+console.log('Verified loan baseline count',data.length);
