@@ -33,5 +33,5 @@ const settings=await api('/settings');
 for(const name of ['ADEX_KV','BREVO_API_KEY','ALERT_EMAIL'])assert.ok(settings.bindings.some(b=>b.name===name));
 console.log('Verified deployed revision, summary bindings and schedule');
 
-console.log('Portal finance handler', JSON.stringify(src.split('\n').filter(l=>l.includes('/finance-api')||l.includes('/financials"')).map(l=>l.trim().slice(0,85)).slice(0,8)));
-console.log('Portal route',src.includes("investorPath==="),settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
+const financeAt=src.indexOf('if (url.pathname === "/finance-api/financials"');
+console.log('Portal finance check',JSON.stringify(src.slice(financeAt,financeAt+410).replace(/('[^']+'|"[^"]+")/g,'…')));
