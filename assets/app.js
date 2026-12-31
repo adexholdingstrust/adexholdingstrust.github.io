@@ -356,24 +356,6 @@ const coords = extractCoords(l.geo.geometry);
 ================================ */
 
 window.addEventListener("pagehide", () => {
-  if (!window.PROPERTY_ID) return;
-
-  try {
-    navigator.sendBeacon(
-      "/api/track-public",
-      JSON.stringify({
-        eventType: "page_exit",
-        path: location.pathname,
-        id: window.PROPERTY_ID
-      })
-    );
-  } catch {}
-});
-
-/* ================================
-   PROPERTY PAGE EXIT (DWELL END)
-   ================================ */
-window.addEventListener("beforeunload", () => {
   try {
     navigator.sendBeacon(
       "/api/track-public",
@@ -383,7 +365,7 @@ window.addEventListener("beforeunload", () => {
         id: window.PROPERTY_ID || null
       })
     );
-  } catch (e) {}
+  } catch {}
 });
 
 /* =======================
@@ -704,25 +686,6 @@ function trackEvent(eventType, data = {}) {
     // fail silently
   }
 }
-/* ================================
-   PROPERTY DWELL / EXIT TRACKING
-   ================================ */
-
-window.addEventListener("beforeunload", () => {
-  try {
-    navigator.sendBeacon(
-      "/api/track-public",
-      JSON.stringify({
-        eventType: "page_exit",
-        path: location.pathname,
-        id: window.PROPERTY_ID || null
-      })
-    );
-  } catch (e) {
-    // fail silently – unload must never block navigation
-  }
-});
-
 function initPerPropertyDwellTracking() {
   // Only on property/land detail pages
   const isProperty = !!qs("#propertyDetail");
@@ -738,11 +701,13 @@ function initPerPropertyDwellTracking() {
   const key = `dwell:${kind}:${id}:${Date.now()}`;
   const start = Date.now();
 
+  let reported = false;
   const flush = (reason) => {
+    if (reported) return;
     const ms = Date.now() - start;
     if (ms < ADMIN_ANALYTICS_CFG.DWELL_MIN_MS) return;
 
-    // Send as an event (same pipeline you already have)
+    reported = true;
     trackEvent("dwell", {
       kind,
       id,

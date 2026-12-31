@@ -2,6 +2,11 @@
 const key=process.env.ADEX_MONITOR_BREVO_API_KEY;
 if (!key) throw Error('Missing delivery reporting key');
 const res=await fetch('https://api.brevo.com/v3/smtp/statistics/events?days=1&limit=500&sort=desc',{headers:{'api-key':key},redirect:'error'});
+if(res.status===401||res.status===403){
+ const d=await res.json().catch(()=>({}));
+ console.warn('::warning::Delivery reporting unavailable. HTTP '+res.status+(/IP address|IP range/i.test(d.message||'')?' (provider IP restriction)':' (reporting access denied)'));
+ process.exit(0);
+}
 if(!res.ok)throw Error('Delivery check HTTP '+res.status);
 const {events}=await res.json();
 const categories=['Website visit','Rental search','Land search','Rental viewed','Land viewed','Land map selection'];
