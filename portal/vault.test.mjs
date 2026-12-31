@@ -1,0 +1,26 @@
+import { DatabaseSync } from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+const source=readFileSync(new URL('vault.mjs',import.meta.url),'utf8');
+const {execute}=await import('data:text/javascript;base64,'+Buffer.from(source.replace("import { DurableObject } from 'cloudflare:workers';","class DurableObject {}")).toString('base64'));
+test('Private by default, targeted grants, session rotation, expiry and revocation',()=>{
+ const d=new DatabaseSync(':memory:');d.exec(source.split('this.store.sql.exec(`')[1].split('`')[0]);
+ const sql={exec:(s,...args)=>d.prepare(s).all(...args)};
+ const email='example@example.invalid',actor='admin',now=Date.now();
+ const call=(action,body={},admin=false,opts={},time=now)=>execute(sql,{admin,actor,ip:'test',hash:'x',token:'tok',newToken:'tok',body:{action,email,...body},...opts},time);
+ const manage=(action,b)=>call(action,b,true);
+ const a=manage('add',{title:'Cash flow',details:'sample'}).id;
+ const b=manage('add',{title:'Report',pdf:btoa('%PDF-1.4\n%%EOF')}).id;
+ assert.equal(call('list').code,401);assert.ok(!call('code').send);
+ const save=(version,ids,active=true)=>manage('access',{active,version,ids,expires:now+10000});
+ assert.ok(save(0,[a]).ok);assert.equal(call('code').send,email);
+ assert.equal(call('verify',{},false,{hash:'wrong'}).code,401);assert.ok(call('verify').ok);
+ assert.equal(call('verify').code,401);assert.deepEqual(call('list').items.map(x=>x.id),[a]);
+ assert.equal(call('download',{id:b}).code,404);assert.equal(call('access',{active:true}).code,403);
+ assert.equal(call('list',{},false,{},now+10001).code,401);
+ assert.equal(save(0,[b]).code,409);assert.ok(save(1,[b]).ok);assert.equal(call('list').code,401);
+ d.exec('DELETE FROM limits');assert.equal(call('code').send,email);assert.ok(call('verify').ok);
+ assert.equal(call('download',{id:b}).pdf,btoa('%PDF-1.4\n%%EOF'));
+ assert.ok(save(2,[],false).ok);assert.equal(call('download',{id:b}).code,401);
+});
