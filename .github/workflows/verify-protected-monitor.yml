@@ -1,0 +1,88 @@
+name: Verify protected collectors
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-protected-monitor.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.before == '69bd7db6be0d4b043fefcfbf35546ee3f3793c33'
+    concurrency: verify-protected-0-${{ matrix.provider }}
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [LCM, TOWNSQ, FRONTSTEPS]
+    name: ${{ matrix.provider }} account monitoring
+    environment: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned browser client
+        run: |
+          npm install --no-save --ignore-scripts --package-lock=false playwright@1.64.1
+      - name: Install browser for portal forms
+        if: matrix.provider != 'TOWNSQ'
+        run: npx playwright install --with-deps chromium
+      - name: Verify portal authentication without payment actions
+        env:
+          HOA_PROVIDER: ${{ matrix.provider }}
+          HOA_TOWNSQ_ATTEMPT: 'true'
+          HOA_DISCOVER_FINANCE: 'false'
+          HOA_INGEST_ENABLED: 'true'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          ADEX_MONITOR_INGEST_SECRET: ${{ secrets.ADEX_MONITOR_INGEST_SECRET }}
+          ADEX_MONITOR_LCM_USERNAME: ${{ matrix.provider == 'LCM' && secrets.ADEX_MONITOR_LCM_USERNAME || '' }}
+          ADEX_MONITOR_LCM_PASSWORD: ${{ matrix.provider == 'LCM' && secrets.ADEX_MONITOR_LCM_PASSWORD || '' }}
+          ADEX_MONITOR_TOWNSQ_USERNAME: ${{ matrix.provider == 'TOWNSQ' && secrets.ADEX_MONITOR_TOWNSQ_USERNAME || '' }}
+          ADEX_MONITOR_TOWNSQ_PASSWORD: ${{ matrix.provider == 'TOWNSQ' && secrets.ADEX_MONITOR_TOWNSQ_PASSWORD || '' }}
+          ADEX_MONITOR_FRONTSTEPS_USERNAME: ${{ matrix.provider == 'FRONTSTEPS' && secrets.ADEX_MONITOR_FRONTSTEPS_USERNAME || '' }}
+          ADEX_MONITOR_FRONTSTEPS_PASSWORD: ${{ matrix.provider == 'FRONTSTEPS' && secrets.ADEX_MONITOR_FRONTSTEPS_PASSWORD || '' }}
+        run: node monitoring/hoa-auth-check.mjs
+      - name: Verify fresh TownSq observation in private finance feed
+        if: matrix.provider == 'TOWNSQ'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          ADEX_MONITOR_INGEST_SECRET: ${{ secrets.ADEX_MONITOR_INGEST_SECRET }}
+        run: node monitoring/verify-townsq-observation.mjs
+
+  collect:
+    if: github.event.before == '69bd7db6be0d4b043fefcfbf35546ee3f3793c33'
+    concurrency: verify-protected-1-${{ matrix.county }}
+    strategy:
+      fail-fast: false
+      matrix:
+        county: [elko, nye, valencia, navajo, apache, iron]
+    name: ${{ matrix.county }} tax monitoring
+    environment: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF text extraction
+        if: matrix.county == 'elko' || matrix.county == 'nye' || matrix.county == 'apache'
+        timeout-minutes: 3
+        run: |
+          if ! command -v pdftotext >/dev/null 2>&1; then
+            sudo apt-get update -qq -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
+            sudo apt-get install -y poppler-utils
+          fi
+      - name: Read county accounts and reconcile bills
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          ADEX_MONITOR_URL: ${{ vars.ADEX_MONITOR_URL }}
+          ADEX_MONITOR_INGEST_SECRET: ${{ secrets.ADEX_MONITOR_INGEST_SECRET }}
+          DRY_RUN: 'true'
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python monitoring/collect-county-tax.py --county "${{ matrix.county }}" --dry-run
+          else
+            python monitoring/collect-county-tax.py --county "${{ matrix.county }}"
+          fi
