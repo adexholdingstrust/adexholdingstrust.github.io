@@ -107,13 +107,13 @@ export async function journeyCron(controller,env,ctx){
  const count=await adexJourneys().sweep(env.ADEX_KV,async(m,session)=>{
    stage="config";if(!env.ALERT_EMAIL||!env.BREVO_API_KEY)throw Error('Summary delivery unavailable');
    stage="request";const response=await fetch('https://api.brevo.com/v3/smtp/email',{
-     method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},redirect:'error',
+     method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},redirect:'manual',
      body:JSON.stringify({sender:{email:env.BREVO_SENDER_EMAIL||env.ALERT_EMAIL,name:env.BREVO_SENDER_NAME||'Adex Holdings Trust'},to:[{email:env.ALERT_EMAIL}],subject:m.subject,htmlContent:m.html,textContent:m.text})
    });
    stage='HTTP '+response.status;if(!response.ok)throw Error('Summary delivery HTTP '+response.status);
  });
  await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),count}),{expirationTtl:86400});
- }catch(e){await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),failure:stage}),{expirationTtl:86400});throw e}
+ }catch(e){await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),failure:stage,type:e.name}),{expirationTtl:86400});throw e}
 }
 export function assemble(src,engine,cron){
  const replace=(a,b)=>{

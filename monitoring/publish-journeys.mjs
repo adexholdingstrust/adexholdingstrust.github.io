@@ -30,7 +30,7 @@ const schedules=async()=>{const d=await api('/schedules');return d.schedules||d}
 const before=await schedules();
 if(before.length && !before.every(x=>x.cron==='*/2 * * * *'))throw Error('Unexpected schedule');
 if(hash(src)!==pin)throw Error('Check current version '+hash(src));
-assert.equal(previous,'d2171f1e-3015-46c1-a821-c32ff046ed98');
+assert.equal(previous,'c63f56bf-5cbf-4ef8-ac00-f400995603e1');
 const settings=await api('/settings');
 const {adexNotice}=await import('./public-activity.mjs');
 const noticeAt=src.indexOf('function adexNotice('), engineAt=src.indexOf('function adexJourneys(');
@@ -42,7 +42,7 @@ const form=new FormData();
 form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,
  bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Adex private visitor activity and idle summaries'}}));
 form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v={id:'c63f56bf-5cbf-4ef8-ac00-f400995603e1'};assert.equal(hash(code),pin);
+const v=await api('/versions',form);
 console.log('Staged revision',v.id);
 await new Promise(resolve=>setTimeout(resolve,4000));
 const details=await api('/versions/'+v.id);
