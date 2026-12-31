@@ -1,6 +1,9 @@
 name: Verify public activity email delivery
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-activity.yml']
 permissions:
   contents: read
 jobs:
@@ -14,7 +17,17 @@ jobs:
         with:
           node-version: '24'
       - run: node --test monitoring/public-activity.test.mjs
+      - name: Check approved reporting address
+        id: address
+        run: |
+          address=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
+          if [ "$address" = "20.230.212.103" ]; then
+            echo "approved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Runner address differs from approved address. Brevo was not contacted."
+          fi
       - name: Check aggregate email delivery
+        if: steps.address.outputs.approved == 'true'
         env:
           ADEX_MONITOR_BREVO_API_KEY: ${{ secrets.ADEX_MONITOR_BREVO_API_KEY }}
         run: node monitoring/verify-activity-delivery.mjs
