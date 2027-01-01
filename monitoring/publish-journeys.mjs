@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='0986a7be34c7d83e24c677c95b41cc5a224675fab526262d948192f57a945cae';
+const pin='157a362c61d06d29a86e3f66d2142eb3a30e02871e78a8e500470b555eff4880';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -36,24 +36,3 @@ console.log('Verified deployed revision, summary bindings and schedule');
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
-
-import {acquisitionRequest} from './acquisition.mjs';
-import {scheduledLoan} from './scheduled-loan.mjs';
-import {spawnSync} from 'node:child_process';
-const start=src.lastIndexOf('function scheduledLoan(');
-assert.ok(start>0&&src.slice(start).includes('async function acquisitionRequest('));
-const code=src.slice(0,start)+scheduledLoan.toString()+'\n'+acquisitionRequest.toString()+'\n';
-assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
-const form=new FormData();
-form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Update scheduled loan calculations and payoff confirmation'}}));
-form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v=await api('/versions',form);
-await new Promise(r=>setTimeout(r,5000));
-const details=await api('/versions/'+v.id);
-const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
-assert.equal(names(details.resources.bindings),names(settings.bindings));
-assert.equal(await current(),previous);
-if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
-await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
-assert.equal(await current(),v.id);
-console.log('Verified projection',hash(code));
