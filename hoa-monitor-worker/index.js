@@ -192,7 +192,7 @@ export default {
       let body;try{body=await readBody(request);}catch{return reply({error:'Invalid body'},400);}
       if(!await authorized(request,body,env.HOA_INGEST_SECRET))return reply({error:'Unauthorized'},401);
       let input;try{input=JSON.parse(body);}catch{return reply({error:'Invalid JSON'},400);}
-      if(!input||(Object.keys(input).length!==1&&!(input.preview===true&&input.testId==='monthly-preview-supplement'))||!['valencia-nm-rge-1','valencia-nm-rancho-215'].includes(input.propertyId))return reply({error:'Invalid county property'},400);
+      if(!input||Object.keys(input).length!==1||!['valencia-nm-rge-1','valencia-nm-rancho-215'].includes(input.propertyId))return reply({error:'Invalid county property'},400);
       try{
         const snapshot=validateSnapshot(await fetchValencia(input.propertyId),registry.properties);
         const key=snapshotKey('tax',snapshot.propertyId),previous=await env.HOA_MONITOR_KV.get(key,'json');
@@ -212,7 +212,7 @@ export default {
     if(!await authorized(request,body,env.HOA_INGEST_SECRET))return reply({error:'Unauthorized'},401);
     if(path==='/test-email') {
       let input;try{input=JSON.parse(body);}catch{return reply({error:'Invalid JSON'},400);}
-      if(!input || Object.keys(input).length!==1 || typeof input.testId!=='string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.testId))return reply({error:'Invalid test ID'},400);
+      if(!input || (Object.keys(input).length!==1&&!(input.preview===true&&input.testId==='monthly-preview-supplement')) || typeof input.testId!=='string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.testId))return reply({error:'Invalid test ID'},400);
       if(!env.BREVO_API_KEY || !(env.HOA_SENDER_EMAIL||env.EMAIL_FROM))return reply({error:'Email configuration missing'},503);
       try {
         if(input.preview===true&&input.testId==='monthly-preview-supplement'){
