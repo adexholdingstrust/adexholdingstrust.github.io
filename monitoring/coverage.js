@@ -17,9 +17,9 @@ globalThis.adexCoverage=function(plans,inputs,date,unit){
   const balance=p.paidOn?0:cents(p.principal);
   if(!p.paidOn&&(!Number.isFinite(p.principal)||balance&&(p.paused||!p.nextMonth||!Number.isFinite(p.apr)||!(p.monthly>(p.fee||0)))))blocked=true;
   const reserve=home?cents(p.fee):cents(p.taxIncluded);
-  if((home&&(r.maintenance==null||r.managementFee==null||r.hoa==null))||(!home&&r.tax==null&&!reserve))incomplete++;
+  if(p.otherMonthly==null&&((home&&(r.maintenance==null||r.managementFee==null||r.hoa==null))||(!home&&r.tax==null&&!reserve)))incomplete++;
   const tax=home&&reserve?reserve:Math.max(reserve,Math.round(cents(r.tax)/12));
-  const other=cents(r.hoa)+cents(r.managementFee)+cents(r.maintenance);
+  const other=cents(r.hoa)+cents(r.managementFee)+cents(r.maintenance)+cents(p.otherMonthly);
   const payoff=snow?.loans?.find(l=>l.id===id)?.end;
   return {p,home,balance,reserve,tax,other,payoff};
  });
@@ -68,11 +68,11 @@ globalThis.adexCoverageLines=function(s,unit){
  const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:unit});
  const label=m=>new Date(m+'-01T12:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
  return [
-  'Projected coverage of recorded expenses · '+(s.first?label(s.first):'Not reached within 50 years'),
+  'Projected break-even · '+(s.first?label(s.first):'Not reached within 50 years'),
   label(s.month)+' · '+(s.ratio==null?'No expenses recorded':(s.ratio*100).toFixed(1)+'% covered')+' · '+money(Math.abs(s.net))+(s.net<0?' monthly gap':' monthly surplus'),
   'Rent '+money(s.rent)+' · Total budget '+money(s.cost),
   'Rental loans '+money(s.loans)+' · Land payments '+money(s.land)+' · Operating costs and escrow '+money(s.operating),
   'Monthly surplus or shortfall at year 50 · '+money(s.after),
-  (s.incomplete?'Partial budget · '+s.incomplete+' properties have missing cost fields. ':'')+'Assumes flat rents renewed at current rates and flat costs, including continuing escrow and taxes. Includes the default land snowball and biweekly reserves where applicable. Missing costs, vacancies and unplanned repairs are excluded.'
+  (s.incomplete?'Partial budget · '+s.incomplete+' properties have missing cost fields. ':'')+'Assumes flat rents renewed at current rates and flat costs, including continuing escrow and taxes. Includes planned land payments and assumes two extra biweekly half-payments go to principal each year where applicable. Unrecorded costs are excluded. Add monthly reserves under Edit loan and milestones.'
  ];
 };

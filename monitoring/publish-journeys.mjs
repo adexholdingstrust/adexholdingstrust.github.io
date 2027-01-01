@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='3c7f78ec16ef7ba0b8aca9be1a0a39c9f5be6ccf8a0cb5554e8c41dc2674bb29';
+const pin='40b49d87e39a21f07cc24d488181d444dd73eb489da84e5d5119c9acef302bc6';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
@@ -86,31 +86,3 @@ for(const [id,value,year] of countyRows){
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
-
-import {spawnSync as checkSyntax} from 'node:child_process';
-import {expenseInputs,syncCoverage} from './coverage-sync.mjs';
-import {acquisitionRequest} from './acquisition.mjs';
-const start=src.lastIndexOf('async function acquisitionRequest(');
-const end=src.indexOf('async function expenseInputs(',start);
-assert.ok(start>0&&end>start&&src.slice(start,end).trim().endsWith('}'));
-const code=src.slice(0,start)+acquisitionRequest.toString()+'\n'+src.slice(end);
-assert.equal(checkSyntax(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
-const form=new FormData();
-form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Allow per-property recurring cost reserves'}}));
-form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
-const v=await api('/versions',form);
-await new Promise(r=>setTimeout(r,5000));
-const details=await api('/versions/'+v.id);
-const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
-assert.equal(names(details.resources.bindings),names(settings.bindings));
-assert.equal(await current(),previous);
-if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
-await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
-assert.equal(await current(),v.id);
-console.log('Verified projection',hash(code));
-
-const [property,otherMonthly]=unpack('FxZh6sQnUkC4J6C2wCesfcYrrYlcHtfskrVMNlsxV/vhdETsJJBhkVOzv1zktrtx79AbXwDqsR08h4DpftREn7xt8+cDE5/PA9LJ6vkKPBQqpJBFWfWXw/shP/+UOhcqJMVbPLtmBbxCb11Hz9xbr6f48nDjX7WiPLmy6tI6kEXgVE6NkjUi6o6m6v5KmyIxAZT6yEuwtdI0GdSBzYmF42/hyY9rGqEVQ3MSTslh7nmCKG1mekk6bdSKEBQIIAZP4NIHdaoeOQdok5Di9Qn2OfZYApETHGx626lSxbJAxRuv9N6+wUl3eW/UvkXUaZ44QVpdCSCu641oVcjGMfPyYJ75v0qTFTg9svFRrc1H7yfJzk191GkL2tNT1BHsRa94yC2QDIbwPu8xXHfWFXZMz8nJ8iZcGr/+Wm3olq1u1sEL54e++PWUsz6IWqnLlDe3+71J1zrYsDFjpVvIuQD4Dh8Oe+9rKxJsQmX6mv5C0YoTmpm5Nd45lfELmTmUgq6u');
-const k='monitor:milestones:'+property;
-const state=JSON.parse(await kv(k));
-if(state&&state.otherMonthly==null)await verifiedWrite(k,{...state,otherMonthly,revision:globalThis.crypto.randomUUID()});
-console.log('Coverage costs verified');

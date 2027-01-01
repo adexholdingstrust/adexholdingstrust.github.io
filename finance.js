@@ -433,6 +433,7 @@ function renderAcquisitions(only){
    metric('County account',small?'R023098':'R016363');
    metric('Land area',small?'1 acre':'5 acres');
   }
+  if(plan.otherMonthly!=null)metric('Other costs and reserves',format(plan.otherMonthly));
   if(plan.loanRef)metric('Loan ID',plan.loanRef);
   if(plan.downPayment)metric('Down payment',format(plan.downPayment));
   if(plan.purchasePrice)metric('Purchase price',format(plan.purchasePrice));
@@ -446,10 +447,15 @@ function renderAcquisitions(only){
   const summary=document.createElement('summary');summary.textContent='Edit loan and milestones';summary.style.cssText='cursor:pointer;font-weight:600;padding:12px 0';edit.append(summary);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const terms={};
-  for(const [key,label,type] of [['manualValue','Manual market value','number'],['valueDate','Valuation date','date'],['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
+  for(const [key,label,type] of [['otherMonthly','Other costs and reserves per month','number'],['manualValue','Manual market value','number'],['valueDate','Valuation date','date'],['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
    const l=document.createElement('label'),input=document.createElement('input');
    l.style.cssText='display:block;margin:10px 0;font-size:13px';
    if(plan.fixedPrincipal&&key==='monthly'){input.readOnly=true;l.title='Original installment. Actual interest declines monthly.'}
+   if(key==='otherMonthly'){
+    const help=document.createElement('small');
+    help.textContent='Include only costs missing elsewhere, such as vacancy, repairs, insurance outside escrow and management. Enter zero if none.';
+    edit.append(help);
+   }
    if(key==='manualValue')input.dataset.market='1';
    input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';
    if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}

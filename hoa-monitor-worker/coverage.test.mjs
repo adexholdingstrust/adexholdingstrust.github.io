@@ -42,3 +42,8 @@ test('numeric snapshot feeds text and HTML on the 15th',async()=>{
   assert.ok(body.includes('Feb 2030'));
  }
 });
+test('recurring reserves remain after payoff and can prevent coverage',()=>{
+ const s=calc({[id]:{paidOn:date,fee:5,otherMonthly:40}});
+ assert.equal(s.net,-200);
+ assert.equal(s.first,null);
+});
