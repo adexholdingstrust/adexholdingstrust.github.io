@@ -1,0 +1,27 @@
+name: Adex weekly risk screening
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 8 * * 1'
+  push:
+    branches: [main]
+    paths: ['monitoring/screen-site.py','monitoring/save-screen.mjs','.github/workflows/screen-site.yml']
+permissions:
+  contents: read
+concurrency: adex-screen
+jobs:
+  screen:
+    if: github.ref == 'refs/heads/main'
+    environment: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install playwright
+      - run: python monitoring/screen-site.py
+      - name: Publish screening results for admin and monthly report
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: node monitoring/save-screen.mjs
