@@ -174,6 +174,19 @@ function renderSnowball(){
  input.oninput=select.onchange=draw;
  (root.querySelector('button').onclick=()=>{input.value=initial.extra/100;select.value='';draw();})();
 }
+function compareInstallments(p,half){
+ let balance=Math.round(p.principal*100);
+ const pi=Math.round(p.monthly*100)-Math.round((p.fee||0)*100);
+ if(!p.nextMonth||p.paused||!balance||pi<=balance*p.apr/1200)return null;
+ const date=new Date(p.nextMonth+'-01T12:00:00Z');
+ for(let i=1;i<=1200;i++){
+  balance+=Math.round(balance*p.apr/1200)-pi;
+  if(i%6===0)balance-=Math.round(half*100);
+  if(balance<=0)return {months:i,end:date.toISOString().slice(0,7)};
+  date.setUTCMonth(date.getUTCMonth()+1);
+ }
+ return null;
+}
 function renderAcquisitions(only){
  renderSnowball();
  const catalog=[{"id":"co-townhouse","name":"Aurora Hoye Drive Colorado Townhouse","currency":"USD","group":"Rental"},{"id":"co-condo","name":"Aurora Oxford Place Colorado Condo","currency":"USD","group":"Rental"},{"id":"ca-sfh-fallbrook","name":"Fallbrook Single-Family Home","currency":"USD","group":"Rental"},{"id":"lagos-sterling-greenbay-apt7","name":"Sterling Cooperative Estate – Apartment 7","currency":"NGN","group":"Rental"},{"id":"lagos-ibudo-wura-house63","name":"Ibudo Wura – House 63","currency":"NGN","group":"Rental"},{"id":"pahrump-nv-232","name":"Pahrump, Nevada","currency":"USD","group":"Land"},{"id":"apache-az-464","name":"Apache County, Arizona (Arizona Park Estates Unit IV)","currency":"USD","group":"Land"},{"id":"navajo-az-10","name":"Navajo County, Arizona","currency":"USD","group":"Land"},{"id":"elko-nv-10a-1","name":"Elko County, Nevada (Parcel 007-12Q-011)","currency":"USD","group":"Land"},{"id":"elko-nv-10a-2","name":"Elko County, Nevada (Parcel 010-81H-024)","currency":"USD","group":"Land"},{"id":"iron-ut-113","name":"Garden Valley Ranchos Lot 1883 Unit 5, Beryl, UT 84714","currency":"USD","group":"Land"},{"id":"modena-ut-112","name":"Lot 3872 Garden Valley Ranchos #Unit 5, Modena, UT 84753 - Garden Valley Ranchos","currency":"USD","group":"Land"},{"id":"lancaster-ca-253","name":"Lancaster, CA (Parcel 3344-011-068)","currency":"USD","group":"Land"},{"id":"lancaster-ca-210","name":"Lancaster, CA (Parcel 3322-023-014)","currency":"USD","group":"Land"},{"id":"valencia-nm-rge-1","name":"Valencia County, NM (Rio Grande Estates)","currency":"USD","group":"Land"},{"id":"valencia-nm-rancho-215","name":"Valencia County, NM (Rancho Rio Grande)","currency":"USD","group":"Land"}];
@@ -215,6 +228,7 @@ function renderAcquisitions(only){
   }else{
    if(plan.lender)metric('Lender',plan.lender);
    if(plan.biweekly)metric('Every two weeks',format(plan.biweekly));
+   if(plan.semiMonthly)metric('1st and 15th',format(plan.semiMonthly));
    metric(plan.fixedPrincipal?'Next estimated payment':plan.biweekly?'Two debits':'Monthly payment',monthly==null?'Not entered':format(plan.fixedPrincipal?Math.min(plan.fixedPrincipal,plan.principal)+plan.principal*plan.apr/1200:monthly));
    if(plan.lender){
     metric('Annual rate',plan.apr+'%');
@@ -225,7 +239,19 @@ function renderAcquisitions(only){
      metric('Fixed principal',format(plan.fixedPrincipal));
      add('small','Verify current principal against the bank statement if the projection differs from maturity.');
     }
-    if(plan.biweekly)add('small','Principal is estimated on the second scheduled debit each month. Additional debits are excluded pending confirmation.');
+    if(plan.biweekly||plan.semiMonthly){
+     const base=compareInstallments(plan,0),fast=compareInstallments(plan,plan.biweekly||plan.semiMonthly);
+     if(base&&fast){
+      metric('Regular payoff',displayDate(base.end));
+      metric('With two extra halves per year',displayDate(fast.end));
+      metric('Potential time saved',(base.months-fast.months)+' months');
+      add('small',(plan.semiMonthly?'Twice monthly gives 24 debits a year. ':'Only two debits per month count toward the estimated balance. ')+'The faster estimate assumes an extra half-payment goes to principal every six months.');
+     }
+    }
+    if(plan.scheduleStart){
+     metric('Original loan',format(plan.original));
+     add('small','Based on the bank schedule from '+plan.scheduleStart+'. Payments are assumed on time.');
+    }
    }
   }
   if(plan.annualRent){
