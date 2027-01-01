@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import os
 from playwright.sync_api import sync_playwright
-import json, re, time
+import re
 checks={k:[] for k in ('access','links','policy','claims','consent')}
 def issue(k,msg):
  if msg not in checks[k]:checks[k].append(msg)
@@ -50,6 +50,12 @@ with sync_playwright() as pw:
   if t.evaluate("document.documentElement.scrollWidth>392"):issue('access',name+' check mobile overflow')
   if not t.locator('a[href*="privacy.html#terms"]').count() or not t.locator('a[href^="mailto:tenantservices@"]').count():issue('links',name+' missing terms or email')
   if re.search(r'(?i)\b(guaranteed returns?|risk.free|best price|guaranteed approval|safest|100% secure)\b',t.locator('body').inner_text()):issue('claims',name+' verify promotional wording')
+  for href in t.locator('a[href]').evaluate_all("nodes=>nodes.map(a=>a.href)"):
+   u=urlsplit(href)
+   if u.hostname!='adexholdings.com':continue
+   path=u.path.lstrip('/') or 'index.html'
+   if path not in ('privacy.html','contact.html','careers-vendors.html','tenant-faq.html','tenant-portal.html'):continue
+   if not Path(path).is_file() or (u.fragment and not re.search(r"""id=["']"""+re.escape(u.fragment)+r"""["']""",Path(path).read_text())):issue('links',name+' broken internal notice or contact link')
   if t.locator('.rent').count():issue('claims',name+' verify advertised rent and fees')
   if page=='privacy.html':
    for anchor in 'terms choices rights requests accessibility payments housing confidential'.split():
