@@ -123,9 +123,11 @@ test('each catalog entry persists loan edits, principal, reversal and independen
    return stored;
   };
   const form={paidOn:null,deedOn:null,taxOn:null,holder:'financier',principal:100,monthly:10,apr:0,asOf:today,paymentDay:30};
+  form.manualValue=243.58;form.valueDate=today;
   assert.equal((await write(form)).paymentDay,30);
   const paid=await write({action:'extra',date:today,amount:2.25});
   assert.equal(paid.principal,97.75);
+  assert.equal(paid.manualValue,243.58);
   assert.equal((await write({action:'reverse',entry:paid.extras[0].id})).principal,100);
   const final=await write({...form,paidOn:today,holder:'trust'});
   assert.equal(final.holder,'trust');

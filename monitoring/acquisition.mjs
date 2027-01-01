@@ -13,7 +13,8 @@ export async function acquisitionRequest(req,store){
    if(p.regular.length>(raw.regular?.length||0))p.revision=raw.revision+"@"+p.regular.at(-1).date;
    return p;
   };
-  const read=async id=>project({payer:'owner',...base[id],...loans[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json')});
+  const values=await store.get('monitor:valuations:v1','json')||{};
+  const read=async id=>project({payer:'owner',...base[id],...loans[id],paidOn:null,deedOn:null,taxOn:null,revision:'initial',...await store.get(key(id),'json'),autoValue:values[id]??null});
   if(req.method==='GET')return reply(Object.fromEntries(await Promise.all(ids.map(async id=>[id,await read(id)]))));
   if(req.method!=='POST'||req.headers.get('Origin')!=='https://adexholdings.com'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-Adex-Action')!=='acquisition')return reply({error:'Invalid request'},403);
   const raw=await req.text();
@@ -51,8 +52,9 @@ export async function acquisitionRequest(req,store){
    }
    const saved={...current,...changes};
    delete saved.nextDue;
+   delete saved.autoValue;
    await store.put(key(id),JSON.stringify(saved));
-   return reply(project(saved));
+   return reply(project({...saved,autoValue:current.autoValue}));
   }
   if(![paidOn,deedOn,taxOn].every(valid)||seller&&taxOn&&(!paidOn||taxOn<paidOn))return reply({error:'Check dates and confirm payoff before transferring taxes.'},422);
   const current=await read(id);
@@ -70,7 +72,10 @@ export async function acquisitionRequest(req,store){
   const nextMonth=resume?new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7):reset?null:current.nextMonth||null;
   const holder=input.holder===undefined?current.holder??null:input.holder;
   if(![null,'trust','financier','other'].includes(holder))return reply({error:'Check deed holder.'},422);
-  const data={holder,paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const manualValue=input.manualValue===undefined?current.manualValue??null:input.manualValue;
+  const valueDate=input.valueDate===undefined?current.valueDate??null:input.valueDate;
+  if(!amount(manualValue)||manualValue===0||!valid(valueDate)||(manualValue===null)!==(valueDate===null))return reply({error:'Enter a positive market value and its date, or clear both.'},422);
+  const data={manualValue,valueDate,holder,paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply(project({...current,...data}));
  }catch{return reply({error:'Storage unavailable. Changes were not saved. Retry later.'},503)}
