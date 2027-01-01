@@ -8,10 +8,7 @@ async function cf(path,body){
 const name='adex-private-v1',path='/d1/database';
 const databases=await cf(path+'?per_page=100');
 let db=databases.find(x=>x.name===name);
-if(!db){
- if(databases.length>=10)throw Error('No free slots');
- db=await cf(path,{name});
-}
+if(!db)throw Error('Expected D1 database missing');
 const query=(sql,params=[])=>cf(path+'/'+db.uuid+'/query',{sql,params});
 await query('CREATE TABLE IF NOT EXISTS migration_state (id TEXT PRIMARY KEY, verified_at INTEGER)');
 
@@ -27,6 +24,7 @@ try{
  await run('INSERT INTO adex_records(k,val,changed,expires) VALUES (?,?,?,unixepoch()+300)',[id,val,Date.now()]);
  if((await run('SELECT val FROM adex_records WHERE k=?',[id]))[0]?.val!==val)throw Error('D1 readback failed');
 }finally{await run('DELETE FROM adex_records WHERE k=?',[id])}
+await run("DELETE FROM adex_backup WHERE k LIKE 'rl:%' OR k LIKE 'journey:open:%'");
 await run("INSERT INTO adex_backup SELECT * FROM adex_records WHERE k NOT LIKE 'journey:open:%' AND k NOT LIKE 'health:%' AND k NOT LIKE 'rl:%' ON CONFLICT(k) DO UPDATE SET val=excluded.val,meta=excluded.meta,expires=excluded.expires,changed=excluded.changed WHERE adex_backup.changed<>excluded.changed OR adex_backup.val<>excluded.val");
 const [{n}]=await run("SELECT count(*) n FROM adex_records a LEFT JOIN adex_backup b USING(k) WHERE a.k NOT LIKE 'journey:open:%' AND a.k NOT LIKE 'health:%' AND a.k NOT LIKE 'rl:%' AND (a.val IS NOT b.val OR a.expires IS NOT b.expires OR a.meta IS NOT b.meta)");
 if(n)throw Error('Backup differs, retry after concurrent updates');
@@ -49,14 +47,14 @@ console.log('Private usage snapshot updated');
 
 import {adexHealth} from './health-data.mjs';
 import {hybridEnv} from './hybrid-store.mjs';
-const db={prepare(sql){
+const dbClient={prepare(sql){
  const make=params=>({first:async()=> (await run(sql,params))[0],all:async()=>({results:await run(sql,params)}),run:async()=>{await run(sql,params);return {success:true}}});
  return {...make([]),bind:(...params)=>make(params)};
 }};
-const privateHealth=await adexHealth(db);
+const privateHealth=await adexHealth(dbClient);
 if(!privateHealth?.backup||!privateHealth?.quota)throw Error('Health panel data unavailable');
 const key='monitor:milestones:probe-'+crypto.randomUUID();
-const open=()=>hybridEnv({ADEX_DATA:db,ACQUISITION_STORE:{},HOA_MONITOR_KV:{}});
+const open=()=>hybridEnv({ADEX_DATA:dbClient,ACQUISITION_STORE:{},HOA_MONITOR_KV:{}});
 try{
  await open().ACQUISITION_STORE.put(key,JSON.stringify({probe:val}),{expirationTtl:300});
  if((await open().HOA_MONITOR_KV.get(key,'json'))?.probe!==val)throw Error('Save verification failed');
