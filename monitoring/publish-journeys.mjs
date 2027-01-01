@@ -37,56 +37,6 @@ assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
 
-const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
-const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
-const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
-assert.ok(ns);
-const kv=async (key,method='GET',body,query='')=>{
- const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok){if(r.status===404&&method==='GET')return 'null';throw Error('Storage '+r.status)}
- return r.text();
-};
-const temp='monitor:setup:wealth-import-v1';
-
-import {privateDecrypt} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-const privateKey=await kv(temp);
-function unpack(cipher){
- if(!/^[A-Za-z0-9+/]{512}$/.test(cipher))throw Error('Invalid sealed feed');
- try{return JSON.parse(privateDecrypt({key:privateKey,oaepHash:'sha256'},Buffer.from(cipher,'base64')).toString())}
- catch{throw Error('Cannot read sealed feed')}
-}
-const feed=readFileSync(new URL('../portal/wealth-feed.mjs',import.meta.url),'utf8').trim();
-const rows=unpack(feed.match(/^export default "([A-Za-z0-9+/]{512})";$/)?.[1]||'');
-const valuationsKey='monitor:valuations:v1';
-const values=JSON.parse(await kv(valuationsKey))||{};
-const accounts=JSON.parse(await kv('monitor:loan-baseline:v1'));
-const original=JSON.stringify(values);
-for(const [id,value,date,source] of rows){
- if(!Object.hasOwn(accounts,id)||!Number.isFinite(value)||value<=0||value>1e12||!/^20\d\d-\d\d-\d\d$/.test(date)||date>new Date().toISOString().slice(0,10)||new Date(date).toISOString().slice(0,10)!==date||!['Redfin','Zillow','Lender','Appraisal','County market value'].includes(source))throw Error('Invalid estimate fields');
- if(!values[id]||date>values[id].date)values[id]={...values[id],value,date,source};
-}
-async function verifiedWrite(key,record){
- const body=JSON.stringify(record);
- await kv(key,'PUT',body);
- for(let i=0;await kv(key)!==body;i++){
-  if(i===5)throw Error('Readback failed');
-  await new Promise(r=>setTimeout(r,12000));
- }
-}
-import {spawnSync} from 'node:child_process';
-const check=spawnSync('python3',['monitoring/wealth-county.py'],{encoding:'utf8',timeout:70000});
-let countyRows=[];
-if(check.status===0)try{countyRows=JSON.parse(check.stdout)}catch{}
-console.log('Verified county references',countyRows.length);
-for(const [id,value,year] of countyRows){
- if(Object.hasOwn(accounts,id)&&Number.isFinite(value)&&value>0&&/^20\d\d$/.test(year)&&year>=(values[id]?.county?.year||'')){
-  values[id]={...values[id],county:{value,year}};
- }
-}
-if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
-console.log('Verified loan valuation feed');
-
 import {investorPortal} from '../portal/handler.mjs';
 console.log('Integration',src.includes(investorPortal.toString()),src.indexOf('async function investorPortal('),src.slice(src.indexOf('async function investorPortal(')).match(/\n(?:async )?function \w+/g)?.slice(0,3),src.includes('async fetch(request, env, ctx)'));
 console.log('Routes',src.split('\n').filter(l=>/track-public|visit-time|async fetch\(req/.test(l)).map(l=>l.trim().slice(0,87)));
