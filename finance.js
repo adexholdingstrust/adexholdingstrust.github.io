@@ -134,7 +134,7 @@ function payoffMonth(p){
  if(!p.asOf||!(p.principal>0)||p.apr==null||!(p.monthly>0))return null;
  const payment=p.monthly-(p.fee||0),r=p.apr/1200;
  if(payment<=p.principal*r)return null;
- const n=p.fixedPrincipal?Math.ceil(p.principal/p.fixedPrincipal):Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
+ const n=p.fixedPrincipal?Math.ceil((p.principal-(p.regular?.length+Math.ceil(p.principal/p.fixedPrincipal)||0)*0.005)/p.fixedPrincipal):Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
  if(n<1||n>1200)return null;
  const date=new Date((p.nextMonth||p.asOf.slice(0,7))+'-01T12:00:00Z');
  date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
@@ -218,9 +218,13 @@ function renderAcquisitions(only){
    metric(plan.fixedPrincipal?'Next estimated payment':plan.biweekly?'Two debits':'Monthly payment',monthly==null?'Not entered':format(plan.fixedPrincipal?Math.min(plan.fixedPrincipal,plan.principal)+plan.principal*plan.apr/1200:monthly));
    if(plan.lender){
     metric('Annual rate',plan.apr+'%');
+    if(plan.dueBy)metric('Pay by','Day '+plan.dueBy);
     if(plan.fee)metric('Escrow included',format(plan.fee));
     if(plan.maturity)metric('Stated maturity',plan.maturity);
-    if(plan.fixedPrincipal)metric('Fixed principal',format(plan.fixedPrincipal));
+    if(plan.fixedPrincipal){
+     metric('Fixed principal',format(plan.fixedPrincipal));
+     add('small','Verify current principal against the bank statement if the projection differs from maturity.');
+    }
     if(plan.biweekly)add('small','Principal is estimated on the second scheduled debit each month. Additional debits are excluded pending confirmation.');
    }
   }
@@ -243,7 +247,7 @@ function renderAcquisitions(only){
    metric('Next deduction',plan.paused?'Paused':plan.principal===0?'Complete':plan.nextDue||'Check loan terms');
    if(plan.nextDue){
     const net=Math.round(plan.monthly*100)-Math.round((plan.fee||0)*100)-Math.round(Math.round(plan.principal*100)*plan.apr/1200);
-    metric('Projected principal',format(Math.min(plan.principal,plan.fixedPrincipal||net/100)));
+    metric('Projected principal',format(Math.min(plan.principal,plan.fixedPrincipal&&plan.principal-plan.fixedPrincipal<=(regular.length+1)*.005?plan.principal:plan.fixedPrincipal||net/100)));
    }
   }
   if(regular.length){

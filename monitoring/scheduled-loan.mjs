@@ -23,7 +23,8 @@ export function scheduledLoan(source,today){
  for(let i=0;i<1200&&balance>0;i++){
   const date=due(month);
   const interest=Math.round(balance*p.apr/1200);
-  const principal=Math.min(balance,p.fixedPrincipal?Math.round(p.fixedPrincipal*100):net-interest);
+  const fixed=Math.round(p.fixedPrincipal*100);
+  const principal=Math.min(balance,p.fixedPrincipal?(balance-fixed<=Math.floor((rows.length+1)/2)?balance:fixed):net-interest);
   if(principal<=0)break;
   if(date>today){p.nextDue=date;break;}
   balance-=principal;

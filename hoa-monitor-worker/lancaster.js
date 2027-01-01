@@ -63,7 +63,7 @@ export function payoffMonth(p){
  if(!p.asOf||!(p.principal>0)||p.apr==null||!(p.monthly>0))return null;
  const payment=p.monthly-(p.fee||0),r=p.apr/1200;
  if(payment<=p.principal*r)return null;
- const n=p.fixedPrincipal?Math.ceil(p.principal/p.fixedPrincipal):Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
+ const n=p.fixedPrincipal?Math.ceil((p.principal-(p.regular?.length+Math.ceil(p.principal/p.fixedPrincipal)||0)*0.005)/p.fixedPrincipal):Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
  if(n<1||n>1200)return null;
  const date=new Date((p.nextMonth||p.asOf.slice(0,7))+'-01T12:00:00Z');
  date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
