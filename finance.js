@@ -256,14 +256,17 @@ function renderWealth(){
   tile('Estimated cash remaining',fmt(income.length?rent-service-costs-land-extras:null),'Includes biweekly reserve of '+fmt(extras))+
   tile('After all loans',fmt(income.length?rent-costs-sum(income,r=>r.p.fee||0)-sum(list,r=>r.p.taxIncluded||0):null),'Keeps current escrow and included taxes')+
   '</div><small>Partial budget. Missing costs are excluded. Maintain reserves for separate taxes, insurance, vacancies and repairs. No future rent increases or currency conversion assumed.</small>');
+ const plots=list.filter(r=>!r.home);
+ if(plots.length)target.insertAdjacentHTML('beforeend','<p><b>Land ownership</b> · '+plots.filter(r=>r.p.paidOn).length+' of '+plots.length+' paid off · '+plots.filter(r=>r.p.holder==='trust').length+' reported in trust · '+plots.filter(r=>r.p.holder==='financier').length+' held by financiers</p>');
  const rate=document.getElementById('wealthRate');
  function draw(){
   if(!rate.value||!rate.checkValidity()){forecast.textContent='Enter an annual change from −20% to 20%.';return}
   forecast.innerHTML='<div class="tiles">'+[5,10,20].map(years=>{
    const end=new Date(month+'-01T12:00Z');end.setUTCFullYear(end.getUTCFullYear()+years);
-   const debt=sum(known,r=>r.debt?scheduledLoan(r.p,end.toISOString().slice(0,7)+'-31').principal:0);
+   const remaining=r=>r.debt?scheduledLoan(r.p,end.toISOString().slice(0,7)+'-31').principal:0;
+   const debt=sum(known,remaining),all=sum(list,remaining);
    const value=total*Math.pow(1+Number(rate.value)/100,years);
-   return tile(years+' years · equity',fmt(known.length?value-debt:null),'Debt '+fmt(known.length?debt:null)+' · '+known.length+' valued');
+   return tile(years+' years · equity',fmt(known.length?value-debt:null),'All known debt '+fmt(all)+' · Principal reduction '+fmt(sum(list,r=>r.debt||0)-all));
   }).join('')+'</div>';
  }
  rate.oninput=draw;draw();
@@ -407,6 +410,12 @@ function renderAcquisitions(only){
   const holders={'':'Unconfirmed',trust:'Adex Holdings Trust',financier:'Financier',other:'Other'};
   if(plan.acquired)metric('Purchased',plan.acquired);
   if(plan.cash)metric('Purchase method','Cash');
+  if(id==='valencia-nm-rge-1'||id==='valencia-nm-rancho-215'){
+   const small=id==='valencia-nm-rge-1';
+   metric('Parcel ID',small?'1016026124054100690':'1015029264264141100');
+   metric('County account',small?'R023098':'R016363');
+   metric('Land area',small?'1 acre':'5 acres');
+  }
   if(plan.loanRef)metric('Loan ID',plan.loanRef);
   if(plan.downPayment)metric('Down payment',format(plan.downPayment));
   if(plan.purchasePrice)metric('Purchase price',format(plan.purchasePrice));
