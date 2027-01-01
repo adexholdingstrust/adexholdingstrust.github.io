@@ -32,23 +32,24 @@ const [{n}]=await run("SELECT count(*) n FROM adex_records a LEFT JOIN adex_back
 if(n)throw Error('Backup differs, retry after concurrent updates');
 await run("INSERT OR REPLACE INTO migration_state VALUES ('verified',?)",[Date.now()]);
 console.log('Storage readback and mirror verified');
-const day=new Date().toISOString().slice(0,10);
-async function stats(fragment){
- const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({query:'{viewer{accounts(filter:{accountTag:"8956c5a630c91f81296ffb3e8f9a7532"}){data:'+fragment+'}}}'})});
- const v=await r.json(),rows=v.data?.viewer?.accounts?.[0]?.data;
- if(!rows)throw Error('Usage metrics unavailable '+v.errors?.[0]?.message?.replace(/[a-f0-9]{20,}/g,'-')?.slice(0,125));
- return rows;
+const settings=await cf('/workers/scripts/adex-trust-security/settings');
+const namespace=settings.bindings.find(b=>b.name==='ADEX_KV'&&b.type==='kv_namespace').namespace_id;
+const storage='/storage/kv/namespaces/'+namespace;
+const keys=await cf(storage+'/keys?prefix=financials_v1%3A&limit=1000');
+if(!keys.length||keys.length>=1000)throw Error('Review finance source size');
+for(const row of keys){
+ const key=row.name;
+ if(!key.startsWith('financials_v1:')||row.expiration)throw Error('Unexpected source');
+ const raw=await fetch(base+storage+'/values/'+encodeURIComponent(key),{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN},redirect:'error'});
+ if(!raw.ok)throw Error('Financial source unavailable');
+ const val=await raw.text();
+ await run("INSERT OR IGNORE INTO adex_records (k,val,changed) VALUES(?,?,?)",[key,val,Date.now()]);
+ if((await run('SELECT val FROM adex_records WHERE k=?',[key]))[0].val!==val)throw Error('Review simultaneous finance edit');
 }
-const kv=await stats('kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+day+'"}){dimensions{actionType} sum{requests}}');
-const d1=await stats('d1AnalyticsAdaptiveGroups(limit:10,filter:{date:"'+day+'"}){sum{rowsRead rowsWritten}}');
-const used=Object.fromEntries(kv.map(x=>[x.dimensions.actionType,x.sum.requests]));
-if(!d1.length)throw Error('D1 statistics unavailable');
-const report={at:Date.now(),day,kvWrites:used.write??0,kvLists:used.list??0,kvReads:used.read??0,kvDeletes:used.delete??0,d1Writes:d1[0].sum.rowsWritten,d1Reads:d1[0].sum.rowsRead};
-await run("INSERT OR REPLACE INTO adex_records(k,val,changed) VALUES('system:quota',?,?)",[JSON.stringify(report),report.at]);
-console.log('Private usage snapshot updated');
+console.log('Verified financial records',keys.length);
 const resp=await fetch(base+'/workers/scripts/adex-trust-security',{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
 const entry=(await resp.formData()).get('worker.js'),src=typeof entry==='string'?entry:await entry.text();
 
-const keys=[...src.matchAll(/(?:getJson|putJson|readJson|writeJson|loadKV|saveKV|kvPut|kvGet|setKV|storeJson|getKV|saveJSON|storeKV|readKV|writeKV)\s*\([^\n]{0,70}/gi)].map(x=>x[0].match(/['"`][A-Za-z_0-9:-]{1,24}/)?.[0]||'variable');
-console.log('Key names',keys.join(','));
-console.log('Helpers',Array.from(src.matchAll(/async function (\w+)\s*\(env,/g),x=>x[1]).join(','));
+const patterns=src.split('\n').filter(l=>/\b(readKVJSON|writeKVJSON|writeEvent|writeFinanceKV)\(/.test(l)).map(l=>l.trim().replace(/['"`]([^'"`]+)['"`]/g,(_,v)=>/^[a-zA-Z0-9:_-]{1,30}$/.test(v)?v:'[text]').replace(/[A-Za-z0-9_-]{22,}/g,'-').slice(0,85));
+console.log('Key names',patterns.join(' '));
+console.log('Policy',src.slice(src.indexOf('async function rateLimit'),src.indexOf('async function rateLimit')+450).replace(/\s+/g,' ').slice(0,380));
