@@ -197,7 +197,8 @@ export default {
         const snapshot=validateSnapshot(await fetchValencia(input.propertyId),registry.properties);
         const key=snapshotKey('tax',snapshot.propertyId),previous=await env.HOA_MONITOR_KV.get(key,'json');
         if(previous&&previous.observedAt>snapshot.observedAt)return reply({error:'Older observation rejected'},409);
-        await env.HOA_MONITOR_KV.put(key,JSON.stringify(snapshot));
+        try{await env.HOA_MONITOR_KV.put(key,JSON.stringify(snapshot));}
+        catch(e){return reply({ok:false,error:'Observation storage unavailable',stage:'county_reconciliation_or_delivery'},/429|quota|daily limit|10048/i.test(String(e))?429:503);}
         return reply({ok:true,...await processSnapshot(env,snapshot)});
       }catch(error){return reply({ok:false,error:'County collection failed',stage:error.stage||'county_reconciliation_or_delivery',countyHttpStatus:error.httpStatus||null},502);}
     }
@@ -224,7 +225,8 @@ export default {
     try {
       const previous=await env.HOA_MONITOR_KV.get(key,'json');
       if(previous && previous.observedAt>snapshot.observedAt)return reply({error:'Older observation rejected'},409);
-      await env.HOA_MONITOR_KV.put(key,JSON.stringify(snapshot));
+      try{await env.HOA_MONITOR_KV.put(key,JSON.stringify(snapshot));}
+        catch(e){return reply({ok:false,error:'Observation storage unavailable',stage:'county_reconciliation_or_delivery'},/429|quota|daily limit|10048/i.test(String(e))?429:503);}
       const outcome=await processSnapshot(env,snapshot,new Date(),previous);
       return reply({ok:true,...outcome});
     }catch{return reply({ok:false,error:'Monitoring processing failed'},502);}

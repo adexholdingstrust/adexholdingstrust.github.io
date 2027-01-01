@@ -11,7 +11,7 @@ async function ingest(snapshot) {
  const body=JSON.stringify(snapshot),timestamp=String(Math.floor(Date.now()/1000));
  const signature=createHmac('sha256',secret).update(timestamp+'.'+body).digest('hex');
  const response=await fetch('https://adex-hoa-monitor.tenantservices.workers.dev/ingest',{method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),body,headers:{'content-type':'application/json','X-Adex-Timestamp':timestamp,'X-Adex-Signature':'sha256='+signature}});
- if(!response.ok)throw Error('Ingestion rejected');
+ if(!response.ok)throw Object.assign(Error('Ingestion rejected'),{httpStatus:response.status,stage:'worker_delivery'});
  const result=await response.json();
  return {status:result.result?.status||'stored',paymentConfirmed:result.result?.paymentConfirmed===true,delivery:result.delivery};
 }
@@ -147,9 +147,9 @@ try {for(const portal of portals.filter(p=>!process.env.HOA_PROVIDER||p.prefix==
      balanceCandidates: balancePairs.length,
      balanceViewsChecked: balanceViews.length,
     };
-   }catch{collection={status:'collection_failed'};failures++;}
+   }catch(e){collection={status:'collection_failed',stage:e.stage||'portal_collection',httpStatus:e.httpStatus||null};failures++;}
   }
-  if(signedIn&&portal.name==='FrontSteps'&&process.env.HOA_INGEST_ENABLED==='true'){try{collection=await ingest(frontStepsSnapshot(frontStepsData));}catch{collection={status:'collection_failed'};failures++;}}
+  if(signedIn&&portal.name==='FrontSteps'&&process.env.HOA_INGEST_ENABLED==='true'){try{collection=await ingest(frontStepsSnapshot(frontStepsData));}catch(e){collection={status:'collection_failed',stage:e.stage||'portal_collection',httpStatus:e.httpStatus||null};failures++;}}
   let financialPortal=null;
   if(signedIn&&portal.name==='FrontSteps'&&financialUrl&&process.env.HOA_DISCOVER_FINANCE!=='false'){
    await page.goto(financialUrl,{waitUntil:'domcontentloaded',timeout:45000});await page.waitForTimeout(10000);

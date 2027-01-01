@@ -91,3 +91,18 @@ if(original!==JSON.stringify(values)){
   console.log('::warning::Storage quota reached. Pending valuation refresh will be retried by the scheduled job. No write confirmed.');
  }
 }else console.log('Valuation feed unchanged');
+
+const stores=new Set([ns.id,...settings.bindings.filter(b=>['ADEX_KV','ACQUISITION_STORE','INVESTOR_STORE'].includes(b.name)).map(b=>b.namespace_id)]);
+for(const id of stores){
+ assert.match(id,/^[a-f0-9]{32}$/);
+ const nonce=crypto.randomUUID(),url=base+'/'+id+'/values/diagnostic-'+nonce;
+ const write=await fetch(url+'?expiration_ttl=300',{headers,method:'PUT',body:nonce,redirect:'error'});
+ if(!write.ok)throw Error('Dashboard persistence probe failed HTTP '+write.status+' codes '+(await write.json()).errors.map(e=>e.code));
+ for(let attempt=0; ;attempt++){
+  const read=await fetch(url,{headers,redirect:'error'});
+  if(read.ok&&await read.text()===nonce)break;
+  if(attempt>=6)throw Error('Dashboard persistence readback failed');
+  await new Promise(resolve=>setTimeout(resolve,11000));
+ }
+}
+console.log('Verified dashboard, visitor and monitoring storage write/readback');

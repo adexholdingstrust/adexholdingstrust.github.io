@@ -67,4 +67,10 @@ def fetch(property_id,year):
     read(action,urlencode(guests[0]['fields']).encode())
     url=ORIGIN+'/treasurer/treasurerweb/account.jsp?account='+account
     _,summary=read(url);_,transactions=read(url+'&action=tx')
-    return parse(property_id,summary,transactions,year)
+    try:
+        return parse(property_id,summary,transactions,year)
+    except ValueError as error:
+        if str(error)!='Current county tax year unavailable':raise
+        # Use only the previous published roll, with its own year and reconciled charge.
+        if re.search(r'>\s*'+str(year)+r'\s*<',transactions):raise
+        return parse(property_id,summary,transactions,year-1)

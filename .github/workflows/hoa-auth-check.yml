@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '30 14,21 * * *'
   workflow_run:
-    workflows: [Deploy isolated Adex monitor]
+    workflows: [Deploy isolated Adex monitor, Verify Adex visitor reporting]
     branches: [main]
     types: [completed]
   push:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.name == 'Deploy isolated Adex monitor' || github.event.workflow_run.event == 'schedule'))
     strategy:
       fail-fast: false
       matrix:
