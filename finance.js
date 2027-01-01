@@ -243,19 +243,36 @@ function renderWealth(){
  const income=list.filter(r=>r.home&&r.rent!=null&&r.debt!=null&&r.service!=null),rent=sum(income,r=>r.rent),service=sum(income,r=>r.service||0);
  target.innerHTML='<div class="tiles">'+tile('Market estimates',fmt(known.length?total:null),known.length+' of '+list.length+' valued')+tile('Estimated equity',fmt(known.length?total-borrowed:null),'Valued properties only')+tile('Loan to value',total?(100*borrowed/total).toFixed(1)+'%':'—','Valued properties only')+tile('All known debt',fmt(sum(list,r=>r.debt||0)),list.filter(r=>r.debt===0).length+' debt-free · '+list.filter(r=>r.debt==null).length+' unknown')+'</div>'+
  '<div class="wline"><h3>Rental cash flow</h3><small>'+income.length+' of '+list.filter(r=>r.home).length+' rentals with rent figures</small></div><div class="tiles">'+tile('Monthly gross rent',fmt(income.length?rent:null),'Annual leases spread over 12 months')+tile('After scheduled payments',fmt(income.length?rent-service:null),'Monthly · includes loan escrow')+tile('Annualized remainder',fmt(income.length?(rent-service)*12:null),'At current rent and payment rates')+tile('After payoff',fmt(income.length?rent:null),'Monthly gross at current rent')+'</div><p><small>Before separate taxes, insurance, HOA, management, vacancies and maintenance. Excludes land payments. These figures are not net income.</small></p>';
- const activeLand=list.filter(r=>!r.home&&r.debt>0);
- const costs=sum(income,({id})=>{
-  const record=FINANCIALS[id]||{};
-  return (unit==='USD'?monthlyHOAFor({id},record,month):0)+num(record.maintenanceActuals?.[month]??record.maintenance)+num(record.managementFee);
- });
- const land=sum(activeLand,r=>r.service||0);
- const extras=sum(income,r=>(r.p.biweekly||0)/6);
- target.insertAdjacentHTML('beforeend','<h3>Monthly budget</h3><div class="tiles">'+
-  tile('Recorded operating costs',fmt(costs),'HOA, maintenance and management on included rentals')+
-  tile('Land installments',fmt(land),'Planned · before snowball')+
-  tile('Estimated cash remaining',fmt(income.length?rent-service-costs-land-extras:null),'Includes biweekly reserve of '+fmt(extras))+
-  tile('After all loans',fmt(income.length?rent-costs-sum(income,r=>r.p.fee||0)-sum(list,r=>r.p.taxIncluded||0):null),'Keeps current escrow and included taxes')+
-  '</div><small>Partial budget. Missing costs are excluded. Maintain reserves for separate taxes, insurance, vacancies and repairs. No future rent increases or currency conversion assumed.</small>');
+ const budget={};
+ for(const {id,p,home} of list){
+  const r=FINANCIALS[id]||{};
+  const input=budget[id]={};
+  for(const field of ['rent','hoa','tax','maintenance','managementFee']){
+   if(r[field]!=null&&r[field]!=='')input[field]=num(r[field]);
+  }
+  if(unit==='USD'){
+   if(home&&LIVE_HOA_ACTUALS.has(id))input.hoa=LIVE_HOA_ACTUALS.get(id).value;
+   if(!home&&LIVE_TAX_ACTUALS.has(id))input.tax=LIVE_TAX_ACTUALS.get(id).value;
+  }
+ }
+ const section=document.createElement('section');
+ section.id='independence';
+ section.innerHTML='<h3>Financial independence</h3><small>First full month when rent covers recorded property costs and stays ahead through the forecast.</small>';
+ if(globalThis.adexCoverage){
+  const result=adexCoverage(plans,budget,now,unit);
+  const lines=adexCoverageLines(result,unit);
+  lines.forEach((line,i)=>{
+   const item=document.createElement(i===0?'strong':i===lines.length-1?'small':'p');
+   item.textContent=line;
+   section.append(item);
+   if(i===1&&result?.ratio!=null){
+    const meter=document.createElement('progress');
+    meter.setAttribute('aria-label','Rental coverage of monthly expenses');
+    meter.value=Math.min(result.ratio,1);meter.max=1;section.append(meter);
+   }
+  });
+ }else section.append(' Refresh to load the forecast.');
+ target.append(section);
  const plots=list.filter(r=>!r.home);
  if(plots.length)target.insertAdjacentHTML('beforeend','<p><b>Land ownership</b> · '+plots.filter(r=>r.p.paidOn).length+' of '+plots.length+' paid off · '+plots.filter(r=>r.p.holder==='trust').length+' reported in trust · '+plots.filter(r=>r.p.holder==='financier').length+' held by financiers</p>');
  const rate=document.getElementById('wealthRate');

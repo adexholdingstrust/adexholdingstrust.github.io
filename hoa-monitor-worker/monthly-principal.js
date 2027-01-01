@@ -1,3 +1,4 @@
+import '../monitoring/coverage.js';
 import '../monitoring/interest.js';
 import '../monitoring/snowball.js';
 import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
@@ -167,6 +168,21 @@ export async function monthlyPrincipal(env,now,deliver){
   }
   lines.push('',...section);
   html+='<div style="border-top:3px solid #b29156;margin-top:20px">'+section.map((v,i)=>i?'<p>'+escape(v)+'</p>':'<h3>'+escape(v)+'</h3>').join('')+'</div>';
+ }
+ try{
+  const snapshot=await kv.get('monitor:coverage:v1','json');
+  const fresh=snapshot?.inputs&&now.getTime()-snapshot.at<48*3600000;
+  const sections=[];
+  for(const unit of ['USD','NGN']){
+   if(!fresh&&unit==='USD'){sections.push('USD · Budget data unavailable or over 48 hours old.');continue}
+   const result=globalThis.adexCoverage(projected,fresh?snapshot.inputs:{},date,unit);
+   sections.push(unit+' · Rental coverage',...globalThis.adexCoverageLines(result,unit));
+  }
+  lines.push('','Financial independence',...sections);
+  html+='<div style="background:#edf6f4;color:#153749;padding:16px;border-left:4px solid #287761;margin-top:18px"><h2>Financial independence</h2>'+sections.map(s=>'<p>'+escape(s)+'</p>').join('')+'</div>';
+ }catch{
+  lines.push('Financial independence forecast unavailable.');
+  html+='<p>Financial independence forecast unavailable.</p>';
  }
  const period='Through '+date+' · Since '+previous.toISOString().slice(0,10);
  const url='https://adexholdings.com/finance.html';

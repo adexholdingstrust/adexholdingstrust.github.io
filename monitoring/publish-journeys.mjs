@@ -86,3 +86,19 @@ for(const [id,value,year] of countyRows){
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
+
+import './snowball.js';
+import './coverage.js';
+import {scheduledLoan} from './scheduled-loan.mjs';
+const snapshot=JSON.parse(await kv('monitor:coverage:v1'));
+const local=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
+const livePlans={};
+const config=JSON.parse(await kv('monitor:acquisition:v1'));
+for(const id of Object.keys(accounts)){
+ const state=JSON.parse(await kv('monitor:milestones:'+id));
+ livePlans[id]=scheduledLoan({...config[id],...accounts[id],...state},local);
+}
+for(const unit of ['USD','NGN']){
+ const result=globalThis.adexCoverage(livePlans,snapshot.inputs,local,unit);
+ console.log('Coverage',unit,result?.unavailable?'incomplete':Number.isFinite(result?.net)?'calculated':'missing',result?.missing||0,result?.blocked||false);
+}

@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {monthlyPrincipal} from './monthly-principal.js';
+import {syncCoverage} from '../monitoring/coverage-sync.mjs';
+const id='co-condo',date='2030-01-15';
+const loan={monthly:55,fee:5,principal:100,apr:0,nextMonth:'2030-02',asOf:date};
+const input={[id]:{rent:50,hoa:5,tax:1200,maintenance:1,managementFee:1}};
+const calc=(p,f=input,u='USD')=>globalThis.adexCoverage(p,f,date,u);
+test('only principal and interest end at payoff, escrow is counted once',()=>{
+ const s=calc({[id]:loan});
+ assert.equal(s.first,'2030-04');
+ assert.equal(s.cost,6200);
+ assert.equal(s.net,-1200);
+ assert.equal(s.after,3800);
+ assert.equal(calc({[id]:loan},{}).missing,1);
+ assert.equal(calc({[id]:{...loan,paused:true}}).unavailable,true);
+});
+test('land budget includes rollover and preserves taxes',()=>{
+ const land={...loan,snowball:true,snowballExtra:10,taxIncluded:2};
+ const s=calc({[id]:{paidOn:date,fee:5},parcel:land});
+ assert.equal(s.cost,7700);
+ assert.equal(s.after,3600);
+ assert.equal(s.first,'2030-04');
+});
+test('dates with preexisting deductions and fixed principal, currencies stay separate',()=>{
+ const p={[id]:loan,'lagos-test':{...loan,annualRent:240,rentStart:'2029-01',fixedPrincipal:10,fee:0,apr:12}};
+ assert.equal(calc(p).rent,5000);
+ const s=calc(p,{},'NGN');
+ assert.equal(s.rent,2000);assert.equal(s.loans,1100);assert.equal(s.first,'2030-02');
+});
+test('numeric snapshot feeds text and HTML on the 15th',async()=>{
+ const now=new Date('2030-01-15T16:00:00Z');
+ const plans=Object.fromEntries(['co-condo','co-townhouse','ca-sfh-fallbrook','pahrump-nv-232','apache-az-464','navajo-az-10','elko-nv-10a-1','elko-nv-10a-2','iron-ut-113','modena-ut-112','lancaster-ca-210','lancaster-ca-253','valencia-nm-rge-1','valencia-nm-rancho-215'].map(k=>[k,{paidOn:date}]));
+ const db={'monitor:loan-baseline:v1':plans,'monitor:acquisition:v1':{}};
+ const kv={get:async k=>db[k],put:async(k,v)=>db[k]=JSON.parse(v)};
+ await syncCoverage({ACQUISITION_STORE:kv,ADEX_KV:{get:async()=>({rent:100,contact:'private'})}},now.getTime());
+ assert.ok(!JSON.stringify(db['monitor:coverage:v1']).includes('private'));
+ const msg=await monthlyPrincipal({HOA_MONITOR_KV:kv},now,async(_,k,msg)=>msg);
+ for(const body of [msg.text,msg.html]){
+  assert.ok(body.includes('Financial independence'));
+  assert.ok(body.includes('Rent $300.00'));
+  assert.ok(body.includes('Feb 2030'));
+ }
+});
