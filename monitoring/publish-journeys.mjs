@@ -50,7 +50,21 @@ const temp='monitor:setup:snowball-v1';
 
 // Use a short-lived import key.
 
-import {generateKeyPairSync} from 'node:crypto';
-const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
-console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
+import {privateDecrypt} from 'node:crypto';
+const privateKey=await kv(temp);
+const decoded=JSON.parse(Buffer.concat(["inW1aGDaX+DFpQTr/Tm9zzzGoZG8Q7RLpgJRs4ca7JDsMSM32PgL4lKbrS68GGgwxKxYTENYQKCsQKQO2DCr/bI5EN6fOnqdv2sEbn8CWY+TQe1raVnBvgQ0X2hDZr3KtUUIP1b1ldllSIrpeIJ5UDNvpGH57rKa8VPb8FkvbOV9/R/Wj13PAF36fYyjKhRbL0pYylS5QFzHsq9jnAaOXlf5zcfpRK+0zCPmF0fd4l7yzuucoKnvd+6esyf6XNmTCJZiFDsX3LPAlyB7b2pVWMbSLGn6w8w20P7aMTlrYvbkiYoJ2dvVPnoPsfMkE20XE1kuAlFna6IojoMh4yYLwow3RnG+hnNapdglxHlne50lLOy13ARoP92Q3PpUZruUrZ05/Z5N4KVAj6gVvqgkyTnS3M6+I7xZH2cRrDFzSQnetZSu9tdATKU/mOysq3lAgNdbvh/fizod2mTdprNtbDwFAqVw99glxAzIHIJJOt35ehyLr52RhKHpWn2hJpKv"].map(c=>privateDecrypt({key:privateKey,oaepHash:'sha256'},Buffer.from(c,'base64')))).toString());
+const key='monitor:loan-baseline:v1',records=JSON.parse(await kv(key));
+const updates=decoded.map(([id,principal,monthly,fee,original,paymentDay,taxIncluded,autopay,target,snowballExtra])=>[id,{principal,monthly,fee,original,paymentDay,taxIncluded,autopay,target,snowballExtra,apr:0,approximate:false,snowball:true,asOf:'2026-12-31',nextMonth:'2027-01'}]);
+for(const [id,fields] of updates){
+ const state=await kv('monitor:milestones:'+id).catch(e=>{if(!e.message.startsWith('Storage 404'))throw e});
+ if(state&&Object.hasOwn(JSON.parse(state),'principal'))throw Error('Manual override requires review');
+ records[id]={...records[id],...fields};
+}
+const payload=JSON.stringify(records);
+await kv(key,'PUT',payload);
+for(let attempt=0;attempt<6;attempt++){
+ if(await kv(key)===payload){console.log('Verified loan baseline');break}
+ if(attempt===5)throw Error('Readback failed');
+ await new Promise(resolve=>setTimeout(resolve,13000));
+}
+await kv(temp,'DELETE');
