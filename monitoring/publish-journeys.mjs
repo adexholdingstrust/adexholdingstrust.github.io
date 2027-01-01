@@ -98,7 +98,10 @@ for(const id of Object.keys(accounts)){
  const state=JSON.parse(await kv('monitor:milestones:'+id));
  livePlans[id]=scheduledLoan({...config[id],...accounts[id],...state},local);
 }
+import {publicEncrypt,createPublicKey} from 'node:crypto';
+const outputKey=createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuJMnBrW+ehSDYLkNd7QCKbCgPhLtXxgCb54ePWmKEDOxYaBP0LQ41xu6sROoTrMK0Utq6SPsXtWX5FqzgnPXUz4qOjLwQBa/NNDepApykHQ3+c1K8gzmgh22UXSrOwAjwjdXnYTvaQ/otKPr0xOxlfnBMEXs18riJKbtJPdBoCGJoZhPmuFDQ2jez0MqNaI+IfSIPn9GcCmpvNbYxSY4xd2lEhDqtt6oY2i6Fkntkp9auEwd5VDa/z8SxudHqdtXFPIQU8rnoqzVtAnY3AEIK4vyMyygIY04jVQTeIT5TW/1V5cmKRdu7S7QdX6PYtMeotXJR/w0W/era2h7x5tZq4D+aKCeXbrmpW/5atNeXLyDIuhSZAwFgs44FGVqSjv3SatzedXN1TpzBOrj8nsKXjQFGwCvyzgQKz4WkCgFnW566gSs+QQT28QidQrGItmVT5a/lgO6XDiG1CzGb6PemeDnqbzwRFL9LS9J8E/9e6bCWclINghRhxTbr4liH3tlAgMBAAE=','base64'),type:'spki',format:'der'});
 for(const unit of ['USD','NGN']){
  const result=globalThis.adexCoverage(livePlans,snapshot.inputs,local,unit);
+ console.log('SealedBudget',publicEncrypt({key:outputKey,oaepHash:'sha256'},Buffer.from(JSON.stringify(result))).toString('base64'));
  console.log('Coverage',unit,result?.unavailable?'incomplete':Number.isFinite(result?.net)?'calculated':'missing',result?.missing||0,result?.blocked||false);
 }
