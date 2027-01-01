@@ -64,7 +64,7 @@ const accounts=JSON.parse(await kv('monitor:loan-baseline:v1'));
 const original=JSON.stringify(values);
 for(const [id,value,date,source] of rows){
  if(!Object.hasOwn(accounts,id)||!Number.isFinite(value)||value<=0||value>1e12||!/^20\d\d-\d\d-\d\d$/.test(date)||date>new Date().toISOString().slice(0,10)||new Date(date).toISOString().slice(0,10)!==date||!['Redfin','Zillow','Lender','Appraisal','County market value'].includes(source))throw Error('Invalid estimate fields');
- if(!values[id]||date>values[id].date)values[id]={value,date,source};
+ if(!values[id]||date>values[id].date)values[id]={...values[id],value,date,source};
 }
 async function verifiedWrite(key,record){
  const body=JSON.stringify(record);
@@ -72,6 +72,16 @@ async function verifiedWrite(key,record){
  for(let i=0;await kv(key)!==body;i++){
   if(i===5)throw Error('Readback failed');
   await new Promise(r=>setTimeout(r,12000));
+ }
+}
+import {spawnSync} from 'node:child_process';
+const check=spawnSync('python3',['monitoring/wealth-county.py'],{encoding:'utf8',timeout:70000});
+let countyRows=[];
+if(check.status===0)try{countyRows=JSON.parse(check.stdout)}catch{}
+console.log('Verified county references',countyRows.length);
+for(const [id,value,year] of [...unpack('lG7v5yKdlBVN+S8ZiiRQeeLPCtq8qAXul+2KKAWfa28rNQx1FnuwjEb4bzmu4AOfZ/8sWPqFQXf+2jq3QybaDx1v7YSQ2KuNJGNtknFbbz9N4+K7XBMSuhlKSUk0cWcZdKS0ngw4RJbkWbiZr/v9E/mW4GVYIDcvDxGe5dhfyjZr3WRsTsxbwVYqHdL3v0MsD+lE39TgPmQ1/OKfxrC/E5Dz6aQUnGAhIo8WAjyPQzdpFutwbpI1CQCzmBEfwLqofsESqzPDaE1T7GPaSq2MNBUdvBhseE4qcvgQQhV/pIwlXiDsvjj8CPiVfq+pG1pMSF3fpI7Pay2f29MNz23JukM9lQuvStl2MLguOW06aQezdA6hW2KNr89wyvOcSRl6K6vN/mI0O18xmBwIkbNfujc5SAoLCay3T0EPWqX5np4cr0RcmdVZCpuIySeDBf2AFP+ThKNkeTDy6cXHTqfQMceSFwLafzXgEXOJC13rOIip6CPflaS4ICCEoj6xh8Ot'),...countyRows]){
+ if(Object.hasOwn(accounts,id)&&Number.isFinite(value)&&value>0&&/^20\d\d$/.test(year)&&year>=(values[id]?.county?.year||'')){
+  values[id]={...values[id],county:{value,year}};
  }
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);

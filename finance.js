@@ -224,7 +224,7 @@ function renderWealth(){
  const now=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date()),month=now.slice(0,7);
  const fmt=x=>x==null?'—':x.toLocaleString('en-US',{style:'currency',currency:unit,maximumFractionDigits:2});
  const list=Object.entries(plans).filter(([id])=>id.startsWith('lagos-')===(unit==='NGN')).map(([id,p])=>{
-  const auto=p.autoValue;
+  const auto=p.autoValue?.value?p.autoValue:null;
   const val=p.manualValue&&(!auto||p.valueDate>=auto.date)?{source:'Manual',date:p.valueDate,value:p.manualValue}:auto;
   const debt=p.paidOn?0:p.principal??null;
   const home=id.startsWith('co-')||id.startsWith('ca-')||id.startsWith('lagos-');
@@ -243,6 +243,19 @@ function renderWealth(){
  const income=list.filter(r=>r.home&&r.rent!=null&&r.debt!=null&&r.service!=null),rent=sum(income,r=>r.rent),service=sum(income,r=>r.service||0);
  target.innerHTML='<div class="tiles">'+tile('Market estimates',fmt(known.length?total:null),known.length+' of '+list.length+' valued')+tile('Estimated equity',fmt(known.length?total-borrowed:null),'Valued properties only')+tile('Loan to value',total?(100*borrowed/total).toFixed(1)+'%':'—','Valued properties only')+tile('All known debt',fmt(sum(list,r=>r.debt||0)),list.filter(r=>r.debt===0).length+' debt-free · '+list.filter(r=>r.debt==null).length+' unknown')+'</div>'+
  '<div class="wline"><h3>Rental cash flow</h3><small>'+income.length+' of '+list.filter(r=>r.home).length+' rentals with rent figures</small></div><div class="tiles">'+tile('Monthly gross rent',fmt(income.length?rent:null),'Annual leases spread over 12 months')+tile('After scheduled payments',fmt(income.length?rent-service:null),'Monthly · includes loan escrow')+tile('Annualized remainder',fmt(income.length?(rent-service)*12:null),'At current rent and payment rates')+tile('After payoff',fmt(income.length?rent:null),'Monthly gross at current rent')+'</div><p><small>Before separate taxes, insurance, HOA, management, vacancies and maintenance. Excludes land payments. These figures are not net income.</small></p>';
+ const activeLand=list.filter(r=>!r.home&&r.debt>0);
+ const costs=sum(income,({id})=>{
+  const record=FINANCIALS[id]||{};
+  return (unit==='USD'?monthlyHOAFor({id},record,month):0)+num(record.maintenanceActuals?.[month]??record.maintenance)+num(record.managementFee);
+ });
+ const land=sum(activeLand,r=>r.service||0);
+ const extras=sum(income,r=>(r.p.biweekly||0)/6);
+ target.insertAdjacentHTML('beforeend','<h3>Monthly budget</h3><div class="tiles">'+
+  tile('Recorded operating costs',fmt(costs),'HOA, maintenance and management on included rentals')+
+  tile('Land installments',fmt(land),'Planned · before snowball')+
+  tile('Estimated cash remaining',fmt(income.length?rent-service-costs-land-extras:null),'Includes biweekly reserve of '+fmt(extras))+
+  tile('After all loans',fmt(income.length?rent-costs-sum(income,r=>r.p.fee||0)-sum(list,r=>r.p.taxIncluded||0):null),'Keeps current escrow and included taxes')+
+  '</div><small>Partial budget. Missing costs are excluded. Maintain reserves for separate taxes, insurance, vacancies and repairs. No future rent increases or currency conversion assumed.</small>');
  const rate=document.getElementById('wealthRate');
  function draw(){
   if(!rate.value||!rate.checkValidity()){forecast.textContent='Enter an annual change from −20% to 20%.';return}
@@ -260,6 +273,10 @@ function renderWealth(){
   cell(card?.querySelector('strong')?.textContent||id);
   const price=cell(val?fmt(val.value):'Value needed');
   if(val){const sub=document.createElement('small');sub.style.display='block';sub.textContent=val.source+' · '+val.date+(Date.parse(now)-Date.parse(val.date)>120*86400000?' · Review':'');price.append(sub)}
+  if(p.autoValue?.county){
+   const note=document.createElement('small');note.style.display='block';
+   note.textContent='County reference · '+p.autoValue.county.year+' · '+fmt(p.autoValue.county.value);price.append(note);
+  }
   cell(fmt(debt));cell(fmt(val&&debt!=null?val.value-debt:null));cell(val&&debt!=null?(100*debt/val.value).toFixed(1)+'%':'—');
   const btn=document.createElement('button');btn.type='button';btn.textContent='Edit';
   btn.onclick=()=>{
