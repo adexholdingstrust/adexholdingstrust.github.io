@@ -38,3 +38,10 @@ console.log('Entrypoints',src.match(/async fetch\([^)]{0,55}\)\s*\{/g),src.match
 console.log('Stores', [...new Set([...src.matchAll(/(?:ADEX_KV|ACQUISITION_STORE)\.(\w+)\(/g)].map(x=>x[1]))]);
 console.log('Finance primitives',src.split('\n').filter(x=>x.includes('financials_v1:')).map(x=>x.match(/\.(get|put|delete|list)\(/)?.[1]||'key'));
 console.log('Key categories',src.split('\n').filter(l=>/\.put\(|\.list\(|financials_v1:|rateLimit\(/.test(l)).map(l=>[l.match(/\.(put|list|get)\(/)?.[1]||'ref',l.match(/['"`][a-zA-Z_-][a-zA-Z_0-9-]{1,20}:/)?.[0]||l.match(/\.put\(([a-zA-Z]+)/)?.[1]||'other'].join('-')).join(' '));
+
+for(const line of src.split('\n')){
+ if(/(const|let) (key|alertKey)\s*=|ADEX_KV\.(list|put)|rateLimit\(env|financials_v1:|activity:/.test(line)){
+ const safe=line.trim().slice(0,132).replace(/[A-Za-z0-9_-]{23,}/g,'[omitted]').replace(/[\w.-]+@[\w.-]+/g,'[email]');
+ if(!/token|secret|bearer|password/i.test(safe))console.log('Pattern',safe);
+ }
+}
