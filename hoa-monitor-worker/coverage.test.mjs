@@ -58,3 +58,17 @@ test('full rental payment reconciles 26 debits with escrow and land tax only onc
  assert.equal(s.cost,19300);
  assert.ok(globalThis.adexCoverageLines(s,'USD').some(line=>line.includes('$130.00')&&line.includes('$5.00')));
 });
+
+test('owner preview highlights missing inputs without consuming scheduled delivery',async()=>{
+ const db={'monitor:loan-baseline:v1':{},'monitor:acquisition:v1':{}};
+ const env={HOA_MONITOR_KV:{get:async k=>db[k]}};
+ const now=new Date('2030-01-09T16:00Z');
+ const send=async(_,k,msg)=>msg;
+ assert.equal(await monthlyPrincipal(env,now,send),undefined);
+ const preview=await monthlyPrincipal(env,now,send,true);
+ assert.match(preview.subject,/TEST/);
+ for(const body of [preview.html,preview.text]){
+  assert.match(body,/Review this month/);
+  assert.match(body,/stale or missing/);
+ }
+});

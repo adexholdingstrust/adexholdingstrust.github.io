@@ -90,12 +90,12 @@ const properties=[
 const monthName=m=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
 const cash=(value,currency)=>value==null?'Unknown':(value/100).toLocaleString('en-US',{style:'currency',currency});
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-export async function monthlyPrincipal(env,now,deliver){
+export async function monthlyPrincipal(env,now,deliver,preview=false){
  const date=localDate(now,'America/Los_Angeles');
- if(date.slice(8)!=='15')return;
+ if(!preview&&date.slice(8)!=='15')return;
  const kv=env.HOA_MONITOR_KV,month=date.slice(0,7),key='loan-report:'+month;
  const sent=await kv.get('monitor:delivery:'+key,'json');
- if(sent?.status==='sent')return;
+ if(!preview&&sent?.status==='sent')return;
  const previous=new Date(month+'-15T14:15:00Z');
  previous.setUTCMonth(previous.getUTCMonth()-1);
  const prior=await kv.get('monitor:delivery:loan-report:'+previous.toISOString().slice(0,7),'json');
@@ -118,9 +118,13 @@ export async function monthlyPrincipal(env,now,deliver){
   return {name,currency,regular,extra,principal,balance,payoff,terms};
  }));
  const title=monthName(month)+' · Loan summary';
- const lines=[title];
+ const lines=[title],alerts=[],coverage=[];
+ const missing=rows.filter(r=>r.balance===null||r.payoff==='Paused'||r.payoff==='Needs terms');
+ if(missing.length)alerts.push('Check loan records for '+missing.map(r=>r.name).join(', ')+'. Estimates may be incomplete.');
+ const panel=(heading,body)=>'<div style="margin:20px 0 0;border-top:3px solid #af8843;padding-top:12px"><h2 style="font-size:19px;margin:0 0 10px">'+escape(heading)+'</h2>'+body+'</div>';
+ const para=value=>'<p style="margin:8px 0">'+escape(value)+'</p>';
  const note='Scheduled principal is estimated after interest and fees. Extras are entries less reversals since the previous report. Balances exclude unknown loans. No payment or lender confirmation is implied.';
- let html='<div style="background:#f2f4f6;padding:16px 4px;font:14px Arial;color:#18313e"><div style="max-width:640px;margin:auto;background:white;padding:18px"><img width="58" alt="Adex Holdings Trust" src="https://adexholdings.com/assets/logo.png"><h2 style="border-top:3px solid #b29156;padding-top:18px">'+title+'</h2>';
+ let html='';
  for(const currency of ['USD','NGN']){
   const group=rows.filter(r=>r.currency===currency),known=group.filter(r=>r.balance!==null);
   const sum=k=>group.reduce((s,r)=>s+(r[k]??0),0);
@@ -128,13 +132,15 @@ export async function monthlyPrincipal(env,now,deliver){
   const total=currency+' · Outstanding '+money(known.length?sum('balance'):null)+' · '+known.length+' of '+group.length+' balances';
   const detail=group.some(r=>r.principal!==null)?'Principal '+money(sum('principal'))+' · Scheduled '+money(sum('regular'))+' · Extra '+money(sum('extra')):'Principal unavailable';
   lines.push('',total,detail);
-  html+='<div style="background:#18313e;color:white;padding:14px;margin:18px 0 8px"><b>'+total+'</b><p style="margin:7px 0 0">'+detail+'</p></div><table width="100%" style="border-collapse:collapse;font:13px Arial;color:#18313e"><tr><th align="left">Property</th><th align="right">Principal</th><th align="right">Balance</th><th align="right">Payoff</th></tr>';
+  html+=panel(currency==='USD'?'United States · USD':'Nigeria · NGN','<div style="background:#153749;color:white;padding:16px;border-radius:8px"><strong>'+total+'</strong><br>'+detail+'</div>');
+  const paid=[];
   for(const r of group){
    const split=[r.extra?'Scheduled '+money(r.regular)+' / Extra '+money(r.extra):'',r.terms].filter(Boolean).join(' · ');
    lines.push(r.name+' | Principal '+money(r.principal)+' | Balance '+money(r.balance)+' | '+r.payoff+(split?' | '+split:''));
-   html+='<tr style="border-bottom:1px solid #dee5e9"><td style="padding:11px 3px">'+escape(r.name)+(split?'<br><small>'+split+'</small>':'')+'</td>'+[money(r.principal),money(r.balance),r.payoff].map(s=>'<td align="right" style="padding:8px 3px">'+s+'</td>').join('')+'</tr>';
+   if(r.payoff==='Paid off'&&!r.principal&&!r.extra){paid.push(r.name);continue}
+   html+='<div style="padding:12px 0;border-bottom:1px solid #ced9df"><strong>'+escape(r.name)+'</strong><br>Balance <b>'+money(r.balance)+'</b><br>Principal this period '+money(r.principal)+'<br>Regular schedule · '+escape(r.payoff)+(split?'<br><span style="color:#435d69">'+escape(split)+'</span>':'')+'</div>';
   }
-  html+='</table>';
+  if(paid.length)html+=para('Paid off · '+paid.join(', '));
  }
  const comparisons=properties.flatMap(([id,name,currency])=>{
   const s=currency==='USD'&&globalThis.adexInterestSavings(projected[id]);
@@ -154,6 +160,7 @@ export async function monthlyPrincipal(env,now,deliver){
   const section=['Land debt snowball · Forecast only'];
   const usd=n=>cash(n,'USD');
   const name=id=>properties.find(r=>r[0]===id)[1];
+  if(plan.blocked)alerts.push("Land payoff forecast unavailable. Check loan terms and paused entries.");
   if(plan.blocked)section.push('Review paused loans, interest or missing terms in Finance.');
   else if(!plan.months.length)section.push('Confirm final payoffs with the sellers.');
   else{
@@ -161,6 +168,7 @@ export async function monthlyPrincipal(env,now,deliver){
    const next=plan.months[0];
    for(const [id,value] of Object.entries(next.allocations))section.push(monthName(next.month)+' · Additional principal suggested for '+name(id)+' · '+usd(value));
    for(const l of plan.loans.filter(l=>l.start)){
+    if(l.gap>0)alerts.push(name(l.id)+' · '+usd(l.gap)+' projected balance at the '+monthName(l.p.target)+' payoff goal. Current plan ends '+monthName(l.end)+'. Review extra principal or adjust the goal.');
     section.push(name(l.id)+' · '+monthName(l.end)+(l.gap?' · '+usd(l.gap)+' short of '+monthName(l.p.target)+' goal':''));
     if(l.p.nextDue?.startsWith(month))section.push('Upcoming '+l.p.nextDue+' · '+name(l.id)+' · '+usd(Math.min(l.start+l.fee,l.gross))+(l.p.autopay?' autopay':''));
    }
@@ -174,19 +182,29 @@ export async function monthlyPrincipal(env,now,deliver){
   const fresh=snapshot?.inputs&&now.getTime()-snapshot.at<48*3600000;
   const sections=[];
   for(const unit of ['USD','NGN']){
-   if(!fresh&&unit==='USD'){sections.push('USD · Budget data unavailable or over 48 hours old.');continue}
+   if(!fresh&&unit==='USD'){alerts.push('U.S. budget data is stale or missing. Refresh Finance before relying on the forecast.');sections.push('USD · Budget data unavailable or over 48 hours old.');continue}
    const result=globalThis.adexCoverage(projected,fresh?snapshot.inputs:{},date,unit);
+   if(!result||result.unavailable)alerts.push(unit+' · Coverage unavailable. Check rent and payment details.');
+   else{
+    if(result.net<0)alerts.unshift(unit+' · Plan for a '+cash(-result.net,unit)+' funding gap in '+monthName(result.month)+'. Rent covers '+(100*result.ratio).toFixed(1)+'% of planned costs, including extra land payments where applicable.');
+    if(result.incomplete)alerts.push(unit+' · '+result.incomplete+' properties have missing cost fields. Check reserves, taxes and recurring expenses.');
+   }
    sections.push(unit+' · Rental coverage',...globalThis.adexCoverageLines(result,unit));
   }
   lines.push('','Financial independence',...sections);
-  html+='<div style="background:#edf6f4;color:#153749;padding:16px;border-left:4px solid #287761;margin-top:18px"><h2>Financial independence</h2>'+sections.map(s=>'<p>'+escape(s)+'</p>').join('')+'</div>';
+  coverage.push(panel('Financial independence',sections.map(v=>v.endsWith('Rental coverage')?'<h3 style="background:#e4f0ee;padding:10px;font-size:16px">'+escape(v)+'</h3>':para(v)).join('')));
  }catch{
-  lines.push('Financial independence forecast unavailable.');
+  alerts.push('Forecast unavailable. Check Finance before using the estimates.');lines.push('Financial independence forecast unavailable.');
   html+='<p>Financial independence forecast unavailable.</p>';
  }
+ const heading=alerts.length?'Review this month':'No flags in the available estimates';
+ const banner=preview?'TEST · Partial period through '+date:'Monthly portfolio review';
+ const forecast=coverage.length?lines.splice(lines.indexOf('Financial independence')-1):[];
+ lines.splice(1,0,banner,heading,...alerts,...forecast);
+ html='<div style="background:#eff3f5;padding:12px 4px"><div style="max-width:640px;margin:auto;background:white;font:15px/1.5 Arial,sans-serif;color:#163343;overflow-wrap:anywhere"><div style="background:#153749;color:white;padding:20px;border-bottom:4px solid #bf9a59"><img width="50" alt="Adex" src="https://adexholdings.com/assets/logo.png"><br>Adex Holdings Trust · '+banner+'<h1 style="font-size:23px;margin:6px 0">'+title+'</h1></div><div style="padding:16px"><div style="padding:14px;background:#fff5df;color:#533709"><strong>'+heading+'</strong>'+alerts.map(para).join('')+para('These are planning estimates. They do not indicate missed payments.')+'</div>'+coverage.join('')+panel('Loan balances and principal',para('Principal covers the period since the previous report. Zero can mean no payment has been recorded yet. Payoff dates below exclude future optional extra payments.'))+html+'</div><div style="padding:16px;background:#edf3f6">';
  const period='Through '+date+' · Since '+previous.toISOString().slice(0,10);
  const url='https://adexholdings.com/finance.html';
  lines.push('',period,note,url);
- html+='<p style="color:#516571;line-height:1.5">'+period+'<br>'+note+'</p><a href="'+url+'" style="color:#166353">Open Finance dashboard</a></div></div>';
- return deliver(env,key,{subject:title+' | Adex Holdings',text:lines.join('\n'),html},now);
+ html+='<p style="color:#516571;line-height:1.5">'+period+'<br>'+note+'</p><a href="'+url+'" style="color:#166353">Open Finance dashboard</a></div></div></div>';
+ return deliver(env,key,{subject:(preview?'[TEST] ':'')+title+' | Adex Holdings',text:lines.join('\n'),html},now);
 }
