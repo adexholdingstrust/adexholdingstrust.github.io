@@ -1,0 +1,22 @@
+name: Adex storage readiness
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['monitoring/hybrid.mjs', '.github/workflows/hybrid.yml']
+permissions:
+  contents: read
+concurrency: adex-hybrid
+jobs:
+  verify:
+    environment: github-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: node monitoring/hybrid.mjs
