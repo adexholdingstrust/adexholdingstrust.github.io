@@ -1,0 +1,24 @@
+import {DatabaseSync} from 'node:sqlite';
+import {hybridEnv} from './hybrid-store.mjs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {adexJourneys} from './journeys.mjs';
+test('D1 journey continuity, isolated finance edits, expiry and summary suppression',async()=>{
+ const d=new DatabaseSync(':memory:');
+ d.exec('CREATE TABLE adex_records (k TEXT PRIMARY KEY, val TEXT NOT NULL, meta TEXT, expires INTEGER, changed INTEGER NOT NULL)');
+ const db={prepare:sql=>({bind:(...a)=>({first:()=>d.prepare(sql).get(...a),run:()=>({success:!!d.prepare(sql).run(...a)}),all:()=>({results:d.prepare(sql).all(...a)})})})};
+ const m=new Map([['monitor:milestones:test','{"old":true}']]);
+ const kv={get:(k,t)=>t==='json'?JSON.parse(m.get(k)||'null'):m.get(k),list:()=>({keys:[],list_complete:true}),put:(k,v)=>m.set(k,v)};
+ const bind=()=>hybridEnv({ADEX_DATA:db,ADEX_KV:kv,ACQUISITION_STORE:kv,HOA_MONITOR_KV:kv});
+ const env=bind(),store=env.ACQUISITION_STORE;
+ assert.equal((await store.get('monitor:milestones:test','json')).old,true);
+ await store.put('monitor:milestones:test','{"paid":true}');
+ assert.equal((await bind().HOA_MONITOR_KV.get('monitor:milestones:test','json')).paid,true);
+ assert.equal(m.get('monitor:milestones:test'),'{"old":true}');
+ await store.put('risk:review:test','{}',{expiration:1});assert.equal(await store.get('risk:review:test'),null);
+ await store.put('config','x');assert.equal(m.get('config'),'x');
+ const k=env.ADEX_KV,j=adexJourneys(),t=Date.now()-1900000;
+ await k.put('journey:open:a','1',{metadata:{s:'a',v:'v',t,kind:'Website visit',label:'Home',source:'Direct',device:'Mobile',place:'US'},expirationTtl:172800});
+ let n=0;await j.sweep(k,async()=>n++);await j.sweep(k,async()=>n++);
+ assert.equal(n,1);assert.equal((await j.report(k)).visits.length,1);
+});
