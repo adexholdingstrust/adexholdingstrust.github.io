@@ -29,6 +29,12 @@ with sync_playwright() as p:
  t.evaluate("localStorage.clear()")
  t.goto('https://adexholdings.com/index.html')
  t.locator('#allowStats').press('Enter')
+ gpc=b.new_page()
+ gpc.route('**/*',route)
+ gpc.add_init_script("Object.defineProperty(navigator,'globalPrivacyControl',{value:true});localStorage.setItem('adex.analytics.choice.v2','allow')")
+ gpc.goto('https://adexholdings.com/privacy.html')
+ assert gpc.locator('#visitorChoice').is_disabled() and not gpc.evaluate("localStorage.getItem('adex.visitor.v1')")
+ gpc.close()
  for size in (390,1440):
   t.set_viewport_size(dict(width=size,height=910))
   for f in 'index investors portfolio properties lands property?id=co-condo land?id=pahrump-nv-232 privacy about contact careers-vendors tenant-portal tenant-faq'.split():

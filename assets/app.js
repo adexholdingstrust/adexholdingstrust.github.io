@@ -78,7 +78,7 @@ const visitTracker = (function visitorTracker(){
     const gpc=navigator.globalPrivacyControl===true;
     const box=document.createElement('section');
     box.className='privacyPanel';box.setAttribute('aria-label','Visitor analytics');
-    box.innerHTML='<strong>Allow visitor analytics?</strong><p>We use browser storage to recognize repeat visits and email our team about viewed properties, searches, approximate location, referral source and time on site. You can use the site without tracking. <a href="/privacy.html#privacy">Privacy and cookies</a></p><div><button type="button" id="declineStats">Decline</button><button type="button" id="allowStats">Allow analytics</button></div>';
+    box.innerHTML='<strong>Allow visitor analytics?</strong><p>Adex Holdings Trust uses necessary storage for security and choices. With permission, we use a 30-day browser ID to recognize visits and email our team about page views, searches, approximate location, referral source and active time. Decline or withdraw anytime under Cookie choices. <a href="/privacy.html#privacy">Privacy and cookies</a></p><div><button type="button" id="declineStats">Decline</button><button type="button" id="allowStats">Allow analytics</button></div>';
     document.querySelector('.mast')?.after(box);
     const toggle=document.getElementById('visitorChoice'),status=document.getElementById('choiceStatus');
     function sync(){
@@ -97,7 +97,7 @@ const visitTracker = (function visitorTracker(){
         const land=location.pathname==='/land.html',rental=location.pathname==='/property.html';
         const item=(land||rental)&&window.ADEX_DATA?.[land?'lands':'rentals']?.find(x=>x.id===id);
         if(item&&land)trackEvent('view_land',{id,name:item.name,acres:item.acres,parcelId:item.parcelId});
-        else if(item)trackEvent('view_rental',{id,name:item.name,status:item.status});
+        else if(item)trackEvent('view_rental',{id,name:item.name,status:document.querySelector('#propertyDetail .badge')?.textContent.trim()||'Confirm availability'});
         else trackEvent('page_view',{});
       }
       if(!toggle)document.querySelector('.mast a')?.focus();
@@ -1692,7 +1692,7 @@ function wireCarousels(scope = document) {
   host.innerHTML = "";
 
   window.ADEX_DATA.rentals.forEach(p => {
-    const status = avail[p.id] || p.status || "rented";
+    const status = avail[p.id] || "unknown";
     const available = status === "available";
 
     const div = document.createElement("div");
@@ -1711,7 +1711,7 @@ function wireCarousels(scope = document) {
           : ""
       }
       <span class="badge ${available ? "ok" : "bad"}" style="margin-top:8px;display:inline-block;">
-        ${available ? "Available" : "Rented"}
+        ${available ? "Available" : status==="rented" ? "Rented" : "Confirm availability"}
       </span>
     `;
     host.appendChild(div);
@@ -1802,7 +1802,7 @@ function renderPropertiesPage(avail) {
     host.innerHTML = "";
 
     items.forEach(p => {
-      const status = avail[p.id] || p.status || "rented";
+      const status = avail[p.id] || "unknown";
       const available = status === "available";
 
       const detailUrl = `/property.html?id=${encodeURIComponent(p.id)}`;
@@ -1834,7 +1834,7 @@ function renderPropertiesPage(avail) {
           ${rentText ? `<div class="meta" style="margin-top:6px;">Rent: ${escapeHtml(rentText)}</div>` : ""}
 
           <span class="badge ${available ? "ok" : "bad"}" style="margin-top:10px;display:inline-block;">
-            ${available ? "Available" : "Rented"}
+            ${available ? "Available" : status==="rented" ? "Rented" : "Confirm availability"}
           </span>
 
          ${available && p.summary
@@ -1887,7 +1887,7 @@ function renderPropertyDetailPage(avail) {
     return;
   }
   setPropertySEO(p);
-  const status = avail[p.id] || p.status || "rented";
+  const status = avail[p.id] || "unknown";
   const available = status === "available";
 
   const carousel = buildCarouselHtml(p.photos, p.name);
@@ -1914,7 +1914,7 @@ function renderPropertyDetailPage(avail) {
     }
 
     <span class="badge ${available ? "ok" : "bad"}">
-      ${available ? "Available" : "Rented"}
+      ${available ? "Available" : status==="rented" ? "Rented" : "Confirm availability"}
     </span>
 
     <p><a href="${escapeHtml(p.mapsLink || "https://www.google.com/maps?q="+encodeURIComponent(q))}" rel="noopener noreferrer" target="_blank">Open Google Maps ↗</a></p>
@@ -1926,7 +1926,7 @@ function renderPropertyDetailPage(avail) {
   trackEvent("view_rental", {
   id: p.id,
   name: p.name,
-  status: available ? "Available" : "Rented",
+  status: available ? "Available" : status==="rented" ? "Rented" : "Confirm availability",
   state: p.state,
   county: p.county,
   country: p.country
@@ -2479,6 +2479,7 @@ wrap.className = "availabilityItem";
 
 const toggle = document.createElement("div");
 toggle.className = "toggleWrap";
+toggle.style.cssText="width:auto;height:auto";sel.style.cssText="opacity:1;min-width:130px;width:auto;height:42px;color:#142e40;background:white;border:1px solid #5b7486";
 toggle.dataset.state = sel.value;
 
 const track = document.createElement("div");
@@ -2494,7 +2495,7 @@ sel.addEventListener("change", () => {
 });
 
 
-toggle.appendChild(track);
+track.hidden=true;toggle.appendChild(track);
 toggle.appendChild(sel);
 
 wrap.innerHTML = `<div class="name">${escapeHtml(p.name)}</div>`;
