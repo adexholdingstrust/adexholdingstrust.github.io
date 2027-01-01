@@ -6,12 +6,7 @@ async function cf(path,body){
  return d.result;
 }
 const name='adex-private-v1',path='/d1/database';
-let databases;
-try{databases=await cf(path+'?per_page=100')}catch(e){
- if(!process.env.ADEX_FALLBACK||process.env.ADEX_FALLBACK===process.env.CLOUDFLARE_API_TOKEN||!/401|403/.test(e.message))throw e;
- process.env.CLOUDFLARE_API_TOKEN=process.env.ADEX_FALLBACK;
- databases=await cf(path+'?per_page=100');
-}
+const databases=await cf(path+'?per_page=100');
 let db=databases.find(x=>x.name===name);
 if(!db){
  if(databases.length>=10)throw Error('No free slots');
@@ -20,3 +15,8 @@ if(!db){
 const query=(sql,params=[])=>cf(path+'/'+db.uuid+'/query',{sql,params});
 await query('CREATE TABLE IF NOT EXISTS migration_state (id TEXT PRIMARY KEY, verified_at INTEGER)');
 console.log('D1 schema ready');
+
+await query('CREATE TABLE IF NOT EXISTS adex_records (k TEXT PRIMARY KEY, val TEXT NOT NULL, meta TEXT, expires INTEGER, changed INTEGER NOT NULL)');
+await query('CREATE INDEX IF NOT EXISTS adex_expiry ON adex_records(expires) WHERE expires IS NOT NULL');
+await query('CREATE TABLE IF NOT EXISTS adex_backup (k TEXT PRIMARY KEY, val TEXT NOT NULL, meta TEXT, expires INTEGER, changed INTEGER NOT NULL)');
+console.log('Verified tables',db.uuid);
