@@ -86,3 +86,7 @@ for(const [id,value,year] of countyRows){
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
+
+import {investorPortal} from '../portal/handler.mjs';
+console.log('Integration',src.includes(investorPortal.toString()),src.indexOf('async function investorPortal('),src.slice(src.indexOf('async function investorPortal(')).match(/\n(?:async )?function \w+/g)?.slice(0,3),src.includes('async fetch(request, env, ctx)'));
+console.log('Routes',src.split('\n').filter(l=>/track-public|visit-time|async fetch\(req/.test(l)).map(l=>l.trim().slice(0,87)));
