@@ -209,7 +209,27 @@ export async function monthlyPrincipal(env,now,deliver,preview=false){
  let reviewLines;
  try{
   const keys=globalThis.adexRisk(null).tasks.map(t=>t.id);
-  const scan=await kv.get('risk:scan:v1','json');
+  async function publicRiskScan(){
+ const base='https://api.github.com/repos/adexholdingstrust/adexholdingstrust.github.io/actions/';
+ async function get(path){
+  const r=await fetch(base+path,{headers:{'User-Agent':'Adex-public-checks','Accept':'application/vnd.github+json'},signal:AbortSignal.timeout(6500),redirect:'error',cf:{cacheTtl:300}});
+  if(!r.ok)throw Error('Public scan unavailable');
+  return r.json();
+ }
+ try{
+  const runs=await get('workflows/screen-site.yml/runs?branch=main&status=completed&per_page=3');
+  const run=runs.workflow_runs.find(r=>r.head_branch==='main'&&['push','schedule','workflow_dispatch'].includes(r.event));
+  if(!run||run.conclusion!=='success')return null;
+  const jobs=await get('runs/'+run.id+'/jobs');
+  const summary=jobs.jobs.find(j=>j.name.startsWith('Results ')&&j.conclusion==='success');
+  if(!summary||!/^Results [01]{5}$/.test(summary.name))return null;
+  const keys=['consent','links','access','claims','policy'];
+  const issues=['Check analytics blocking and withdrawal','Review contact and notice links','Review labels, contrast and mobile layout','Verify prices and promotional claims','Review legal statements and agreement'];
+  const checks=Object.fromEntries(keys.map((k,i)=>[k,summary.name[8+i]==='1'?[issues[i]]:[]]));
+  return {checks,at:Date.parse(run.run_started_at),run:run.id};
+ }catch{return null}
+}
+  const scan=env.HOA_INGEST_SECRET?await publicRiskScan():null;
   const reviews=Object.fromEntries(await Promise.all(keys.map(async k=>[k,await kv.get('risk:review:'+k,'json')])));
   reviewLines=globalThis.adexRisk(scan,reviews,now.getTime()).lines;
  }catch{reviewLines=['Review data unavailable. Check the admin dashboard.']}

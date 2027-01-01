@@ -113,7 +113,7 @@ export async function journeyCron(controller,env,ctx){
    });
    stage='HTTP '+response.status;if(!response.ok)throw Error('Summary delivery HTTP '+response.status);
  });
- await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),count}),{expirationTtl:86400});
+ if(count||new Date(controller.scheduledTime).getUTCMinutes()%30===0)await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),count}),{expirationTtl:86400});
  }catch(e){await env.ADEX_KV.put('journey:health',JSON.stringify({checked:Date.now(),failure:stage,type:e.name}),{expirationTtl:86400});throw e}
 }
 export function assemble(src,engine,cron){

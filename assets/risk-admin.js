@@ -10,6 +10,9 @@
  function draw(){
   const {tests,tasks,lines}=adexRisk(state.scan,state.reviews);
   root.replaceChildren(node('h3',lines[0]));
+  if(Number.isSafeInteger(state.scan?.run)){
+   const link=node('a','Open detailed screening log');link.href='https://github.com/adexholdingstrust/adexholdingstrust.github.io/actions/runs/'+state.scan.run;link.rel='noreferrer';root.append(link);
+  }
   for(const t of tests){
    root.append(node('p',t.label+' · '+t.state));
    for(const i of t.issues)root.append(node('p','↳ '+i));

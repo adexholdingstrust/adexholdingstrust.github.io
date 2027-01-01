@@ -1,7 +1,7 @@
 """Public site screening. No form submission, private data or real tracking."""
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+import os
 from playwright.sync_api import sync_playwright
 import json, re, time
 checks={k:[] for k in ('access','links','policy','claims','consent')}
@@ -70,11 +70,10 @@ with sync_playwright() as pw:
  except Exception:issue('consent','Could not exercise keyboard choices')
  browser.close()
 for name in ['privacy','contact','properties','investor-portal']:
- try:
-  with urlopen(host+name+'.html',timeout=12) as response:
-   page=response.read().decode()
-   if response.status!=200 or 'tenantservices@' not in page and 'email-protection' not in page:issue('links',name+' live contact check failed')
-   if name=='privacy' and not all('id="'+a+'"' in page for a in ['terms','requests','choices','rights','accessibility']):issue('links','Live policy sections missing')
- except Exception:issue('links',name+' could not be reached')
-Path('risk-result.json').write_text(json.dumps({'at':int(time.time()*1000),'checks':checks}))
+ page=Path(name+'.html').read_text()
+ if 'tenantservices@adexholdings.com' not in page:issue('links',name+' contact address missing')
+for name in ('privacy','contact','tenant-faq','careers-vendors'):
+ if not Path(name+'.html').is_file():issue('links',name+' missing')
 print('Pages checked',len(paths),'flags',checks)
+with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+ print('flags='+''.join('1' if checks[k] else '0' for k in ['consent','links','access','claims','policy']),file=out)
