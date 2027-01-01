@@ -259,6 +259,11 @@ function renderAcquisitions(only){
    if(plan.rentStart)metric('Monthly rent equivalent',format(plan.annualRent/12));
    if(plan.rentNote)add('p',plan.rentNote,'font-size:13px;line-height:1.5');
   }
+  if(plan.requiredPayment&&!plan.paidOn){
+   metric('Required payment',format(plan.requiredPayment));
+   metric('Recurring extra included',format(Math.max(0,monthly-plan.requiredPayment)));
+   add('small','Record only amounts above the planned payment as extra principal.');
+  }
   if(plan.snowball&&!plan.paidOn){
    metric('Original financing',format(plan.original));
    metric('Tax included',format(plan.taxIncluded));
@@ -306,7 +311,7 @@ function renderAcquisitions(only){
    input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';
    if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}
    if(type==='date')input.max=today;
-   input.oninput=()=>dirty();l.append(key==='monthly'&&plan.fixedPrincipal?'Initial installment':label,input);edit.append(l);terms[key]={input,label,type};
+   input.oninput=()=>dirty();l.append(key==='monthly'&&plan.fixedPrincipal?'Initial installment':key==='monthly'&&plan.requiredPayment?'Planned total including recurring extra':label,input);edit.append(l);terms[key]={input,label,type};
   }
   if(!plan.anchor&&!plan.paidOn){
    const input=document.createElement('input'),l=document.createElement('label');
