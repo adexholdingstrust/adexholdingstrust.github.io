@@ -75,3 +75,24 @@ body canvas#geoChart,body canvas#engagementChart{background:#122e41;border-radiu
 #breakdown.annual :is(thead,tbody) tr>:not(:first-child,:nth-child(9)){display:none}
 #breakdown.annual tfoot{display:none}
 #breakdown.annual table{min-width:0}
+
+@media screen{
+#wealth .wbar :is(h2,small),body .snowStats :is(small,strong){color:#fff!important;opacity:1}
+body footer{color:#43576a!important}
+body :is(input,textarea)::placeholder{color:#506173;opacity:1}
+body :focus-visible{outline:3px solid #925b0c;box-shadow:0 0 0 3px white}
+:root[data-theme=dark]{--text:#f3f7fb;--muted:#c9d7e1;--card:#122738;--card2:#1a3447;--line:#486378;--surface:#142938;--bg:#0d1c29;--txt:#f3f7fb;--gold:#ffda8e}
+:root[data-theme=dark] body :is(.nav,.top,.cardHead,.kpi,.notice,.pill,.chip,.control,.kpiCard,.nav .badge){background:#173448;color:#f3f7fb}
+:root[data-theme=dark] body :is(.kicker,.kpiValue,.kpiTitle,.vault small,.card a:not(.btn),.vaBar a){color:#ffda8e}
+:root[data-theme=dark] body :is(footer,.vault p,.brand .subtitle){color:#d2e1eb!important}
+:root[data-theme=dark] #wealth .wbar button[aria-pressed=true]{color:#123043}
+#wealth .wbar button[aria-pressed=false]{background:#153646;color:white}
+#wealth button:not([data-unit]){background:#153749;color:#fff}
+body .card input:not([type=checkbox],[type=radio]),body .card select{background:white!important;color:#153749!important}
+}
+@media screen{
+:root[data-theme=dark] body .vault #vaMsg{color:#263e50!important}
+:root[data-theme=dark] body .kpi label{color:#ffda8e}
+:root[data-theme=dark] body footer{background:#102839}
+:root[data-theme=dark] body #propertyModal :is(h2,small,.muted){color:#183449!important}
+}

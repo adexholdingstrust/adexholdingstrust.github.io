@@ -87,6 +87,33 @@ for(const [id,value,year] of countyRows){
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
 
-const end=src.indexOf('if (url.pathname === "/finance-api/financials/update"');
-for(const line of src.slice(end-2300,end+1300).split('\n').filter(l=>l.length<155&&!/\d{3}|token|password/i.test(l)&&/env|financials|await|key|KV|store|data|JSON/i.test(l)))console.log('Field',line.slice(0,130));
-console.log('Field',settings.bindings.map(b=>b.name).join(','));
+import {spawnSync as checkSyntax} from 'node:child_process';
+import {expenseInputs,syncCoverage} from './coverage-sync.mjs';
+const hook='scheduled(event, env, ctx) {';
+assert.equal(src.split(hook).length,2);
+const code=src.replace(hook,hook+"\n if(new Date(event.scheduledTime).getUTCMinutes()===0)ctx.waitUntil(syncCoverage(env,Date.now()).catch(()=>console.error('Coverage sync unavailable')));")+'\n'+expenseInputs.toString()+'\n'+syncCoverage.toString()+'\n';
+assert.equal(checkSyntax(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Sync numeric portfolio budget inputs for scheduled reports'}}));
+form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
+const v=await api('/versions',form);
+await new Promise(r=>setTimeout(r,5000));
+const details=await api('/versions/'+v.id);
+const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
+assert.equal(names(details.resources.bindings),names(settings.bindings));
+assert.equal(await current(),previous);
+if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
+await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
+assert.equal(await current(),v.id);
+console.log('Verified projection',hash(code));
+
+const fk=settings.bindings.find(b=>b.name==='ADEX_KV').namespace_id;
+assert.ok(fk);
+const privateGet=async key=>{
+ const r=await fetch(base+'/'+fk+'/values/'+encodeURIComponent(key),{headers});
+ if(r.status===404)return null;
+ if(!r.ok)throw Error('Private budget source unavailable');
+ return r.json();
+};
+await syncCoverage({ADEX_KV:{get:privateGet},ACQUISITION_STORE:{get:async k=>JSON.parse(await kv(k)),put:async(k,v)=>verifiedWrite(k,JSON.parse(v))}},Date.now());
+console.log('Coverage inputs verified');
