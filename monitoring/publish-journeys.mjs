@@ -92,3 +92,7 @@ const url=base+'/'+fk;
 const keys=(await (await fetch(url+'/keys?prefix=finance_v1%3A',{headers})).json()).result;
 console.log('Coverage keys',keys.length,keys.filter(k=>Object.hasOwn(accounts,k.name.slice(11))).length);
 for(const m of src.matchAll(/[^\n]{0,50}FINANCE_PREFIX[^\n]{0,55}/g))console.log('Field',m[0].replace(/\d{4,}/g,'#'));
+
+const namesList=(await (await fetch(url+'/keys?limit=1000',{headers})).json()).result;
+console.log('Coverage keys',Array.from(new Set(namesList.map(k=>k.name.split(':')[0]).filter(n=>/financ|rent|propert/i.test(n)&&/^[a-z_-]+$/i.test(n)))).join(','));
+for(const line of src.split('\n').filter(l=>/finance|kvget|kvput/i.test(l)&&l.length<155&&!/\d{3}|token|password/i.test(l)))console.log('Field',line.slice(0,120));
