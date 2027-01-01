@@ -68,7 +68,9 @@ export async function acquisitionRequest(req,store){
   const reset=loan.asOf!==current.asOf||loan.principal!==current.principal;
   const resume=current.paused&&!paused;
   const nextMonth=resume?new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7),1)).toISOString().slice(0,7):reset?null:current.nextMonth||null;
-  const data={paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const holder=input.holder===undefined?current.holder??null:input.holder;
+  if(![null,'trust','financier','other'].includes(holder))return reply({error:'Check deed holder.'},422);
+  const data={holder,paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply(project({...current,...data}));
  }catch{return reply({error:'Storage unavailable. Changes were not saved. Retry later.'},503)}

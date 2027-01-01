@@ -265,7 +265,7 @@ function renderAcquisitions(only){
    metric('Service fee',format(plan.fee-plan.taxIncluded));
    if(plan.nextDue)metric(plan.autopay?'Next autopay':'Next scheduled',plan.nextDue);
   }
-  metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):plan.principal===0?'Confirm payoff':'Needs terms');
+  if(!plan.paidOn||plan.paidOn!==plan.confirmedOn)metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):plan.principal===0?'Confirm payoff':'Needs terms');
   const computed=payoffMonth({...plan,target:null});
   if(plan.target&&!plan.paidOn)metric('Estimated payoff',plan.principal===0?'Confirm payoff':computed?displayDate(computed):'Needs terms');
   if(plan.paidOn)add('small',(plan.confirmedOn===plan.paidOn?'Confirmed paid off as of ':'Paid off ')+plan.paidOn);
@@ -285,7 +285,13 @@ function renderAcquisitions(only){
     history.append(entry);
    }
   }
-  metric('Deed',plan.deedOn||'Unconfirmed');
+  const holders={'':'Unconfirmed',trust:'Adex Holdings Trust',financier:'Financier',other:'Other'};
+  if(plan.acquired)metric('Purchased',plan.acquired);
+  if(plan.cash)metric('Purchase method','Cash');
+  if(plan.purchasePrice)metric('Purchase price',format(plan.purchasePrice));
+  if(plan.historyNote)add('small',plan.historyNote);
+  metric('Deed holder (reported)',holders[plan.holder||'']);
+  metric('Recording date',plan.deedOn||'Not entered');
   metric('Tax responsibility',plan.taxOn?'Owner · '+plan.taxOn:acquisitionIds.includes(id)?'Seller':'Confirm status');
   if(!plan.paidOn&&plan.monthly==null&&fallback)add('small','Payment from finance records. Enter loan terms to calculate payoff.','display:block;margin:6px 0');
   panel.dataset.kind=property.group;
@@ -301,6 +307,12 @@ function renderAcquisitions(only){
    if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}
    if(type==='date')input.max=today;
    input.oninput=()=>dirty();l.append(key==='monthly'&&plan.fixedPrincipal?'Initial installment':label,input);edit.append(l);terms[key]={input,label,type};
+  }
+  if(!plan.anchor&&!plan.paidOn){
+   const input=document.createElement('input'),l=document.createElement('label');
+   input.type='number';input.required=true;input.min=1;input.max=31;input.step=1;input.value=plan.paymentDay??15;
+   input.oninput=()=>dirty();l.append('Scheduled day of month ',input);edit.append(l);
+   terms.paymentDay={input,label:'Payment day',type:'number'};
   }
   const pauseLabel=document.createElement('label'),pause=document.createElement('input');
   pause.type='checkbox';pause.checked=!!plan.paused;pause.style.cssText='width:18px;height:18px;margin-right:8px';
@@ -331,7 +343,7 @@ function renderAcquisitions(only){
      }
      feedback.textContent=saved.error||'Unable to save. Reload and verify the balance.';return;
     }
-    if(!saved.revision||!saved.extras)throw Error();
+    if(!saved.revision||!saved.extras||saved.revision===plan.revision)throw Error();
     plans[id]=saved;
     renderAcquisitions(id);
     const updated=root.querySelector('[data-loan="'+id+'"] .principal-history');
@@ -377,7 +389,14 @@ function renderAcquisitions(only){
     }
    }
   }
-  const fields=[['paidOn','Paid off'],['deedOn','Deed recorded'],['taxOn','I pay property taxes']];
+  const holder=document.createElement('select');
+  for(const [value,name] of Object.entries(holders))holder.add(new Option(name,value));
+  holder.value=plan.holder||'';
+  holder.onchange=()=>dirty();
+  const holderLabel=document.createElement('label');
+  holderLabel.append('Reported deed holder ',holder);
+  edit.append(holderLabel);
+  const fields=[['paidOn',plan.confirmedOn===plan.paidOn&&plan.paidOn?'Paid off (confirmed as of)':'Paid off'],['deedOn','Recording date known'],['taxOn','I pay property taxes']];
   const controls={};
   for(const [name,label] of fields){
    const row=add('div','','display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #8093a544');
@@ -402,7 +421,7 @@ function renderAcquisitions(only){
    for(const [k,{input,label,type}] of Object.entries(terms)){
     if(!input.checkValidity()){msg.textContent='Check '+label;return}
     data[k]=!input.value?null:type==='number'?Number(input.value):input.value;
-    if(data[k]!== (plan[k]??null))changes.push(label+' — '+(data[k]??'clear'));
+    if(data[k]!== (plan[k]??(k==='paymentDay'?15:null)))changes.push(label+' — '+(data[k]??'clear'));
    }
    if(controls.paidOn.cb.checked&&data.principal===0&&!data.asOf)data.asOf=controls.paidOn.date.value;
    if(data.principal!==null&&!data.asOf){msg.textContent='Enter the balance date.';return}
@@ -411,6 +430,8 @@ function renderAcquisitions(only){
     data[k]=cb.checked?date.value:null;
     if(data[k]!==plan[k])changes.push(label+' — '+(data[k]||'clear confirmation'));
    }
+   data.holder=holder.value||null;
+   if(data.holder!==(plan.holder||null))changes.push('Deed holder — '+holders[holder.value]);
    data.paused=pause.checked;
    if(data.paused!==!!plan.paused)changes.push(data.paused?'Pause deductions':'Resume next month');
    if(!changes.length){msg.textContent='No changes.';return}
@@ -421,7 +442,7 @@ function renderAcquisitions(only){
     const r=await fetch(milestoneUrl,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify(data)});
     if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Save failed. Check your sign-in and retry.');
     const saved=await r.json();
-    if(!saved.revision||saved.paidOn!==data.paidOn)throw Error('Reload to verify the change.');
+    if(!saved.revision||saved.paidOn!==data.paidOn||(saved.holder??null)!==data.holder)throw Error('Reload to verify the change.');
     plans[id]=saved;
     renderAcquisitions(id);
     const updated=root.querySelector('[data-loan="'+id+'"]');

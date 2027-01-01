@@ -105,3 +105,31 @@ test('fixed principal and second biweekly debit',async()=>{
  assert.equal(b.regular[0].date,'2030-01-15');
  assert.equal(b.nextDue,'2030-02-26');
 });
+test('each catalog entry persists loan edits, principal, reversal and independent deed status',async()=>{
+ const db=new Map([['monitor:acquisition:v1',{'lancaster-ca-210':{payer:'seller'},'lancaster-ca-253':{payer:'seller'}}]]);
+ const kv={get:async k=>db.get(k),put:async(k,v)=>db.set(k,JSON.parse(v))};
+ const url='https://adexholdings.com/api/finance-api/financials?view=acquisition';
+ const read=async()=>await (await acquisitionRequest(new Request(url),kv)).json();
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
+ const all=await read();
+ assert.equal(Object.keys(all).length,16);
+ for(const id of Object.keys(all)){
+  const write=async fields=>{
+   const revision=(await read())[id].revision;
+   const res=await acquisitionRequest(new Request(url,{method:'POST',headers:{Origin:'https://adexholdings.com','Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({id,revision,...fields})}),kv);
+   assert.equal(res.status,200,id);
+   const saved=await res.json(),stored=(await read())[id];
+   assert.equal(stored.revision,saved.revision);
+   return stored;
+  };
+  const form={paidOn:null,deedOn:null,taxOn:null,holder:'financier',principal:100,monthly:10,apr:0,asOf:today,paymentDay:30};
+  assert.equal((await write(form)).paymentDay,30);
+  const paid=await write({action:'extra',date:today,amount:2.25});
+  assert.equal(paid.principal,97.75);
+  assert.equal((await write({action:'reverse',entry:paid.extras[0].id})).principal,100);
+  const final=await write({...form,paidOn:today,holder:'trust'});
+  assert.equal(final.holder,'trust');
+  assert.equal(final.deedOn,null);
+  assert.equal(final.nextDue,null);
+ }
+});
