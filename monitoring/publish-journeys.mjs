@@ -87,7 +87,8 @@ for(const [id,value,year] of countyRows){
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
 
-for(const m of src.matchAll(/(?:[\w.]+\.(?:get|put)\([^\n]{1,90}|(?:const|let) \w*(?:FINANC|financ)\w* = [^\n]{1,80})/g)){
- if(/KV\.|financ/i.test(m[0])&&!/\{"/.test(m[0]))console.log('Field',m[0].split(';')[0].replace(/[A-Za-z0-9_-]{24,}/g,'…'));
-}
-console.log('Handler',src.slice(src.indexOf('scheduled(event, env, ctx)'),src.indexOf('scheduled(event, env, ctx)')+135).replace(/\s+/g,' '));
+const fk=settings.bindings.find(b=>b.name==='ADEX_KV').namespace_id;
+const url=base+'/'+fk;
+const keys=(await (await fetch(url+'/keys?prefix=finance_v1%3A',{headers})).json()).result;
+console.log('Coverage keys',keys.length,keys.filter(k=>Object.hasOwn(accounts,k.name.slice(11))).length);
+for(const m of src.matchAll(/[^\n]{0,50}FINANCE_PREFIX[^\n]{0,55}/g))console.log('Field',m[0].replace(/\d{4,}/g,'#'));
