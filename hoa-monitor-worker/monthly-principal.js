@@ -1,3 +1,4 @@
+import '../assets/system-health.js';
 import '../assets/compliance.js';
 import '../monitoring/coverage.js';
 import '../monitoring/interest.js';
@@ -235,6 +236,19 @@ export async function monthlyPrincipal(env,now,deliver,preview=false){
  }catch{reviewLines=['Review data unavailable. Check the admin dashboard.']}
  lines.push('','Compliance and risk',...reviewLines,riskURL);
  html+=panel('Compliance and risk',reviewLines.map(para).join('')+'<a style="color:#164e6a" href="'+riskURL+'">Open private review checklist</a>');
+ const healthURL='https://adexholdings.com/admin.html#system-health';
+ const healthLines=[];
+ try{
+  const summary=await kv.get('monitor:health','json');
+  if(summary?.lastScheduledAt)healthLines.push('Last scheduled review · '+summary.lastScheduledAt+' · '+summary.checked+' checked, '+summary.missing+' missing, '+summary.failed+' failed');
+  if(env.HOA_INGEST_SECRET){
+   for(const r of await globalThis.adexSystem.check())healthLines.push(r.label+' · '+r.status+(Number.isFinite(r.at)?' · '+new Date(r.at).toISOString().slice(0,10):''));
+  }
+ }catch{healthLines.push('Unable to check monitoring records.')}
+ if(!healthLines.length)healthLines.push('No recent health report available.');
+ healthLines.push('Email checks may suppress duplicate tests. Verify delivery in your inbox.');
+ lines.push('','System health',...healthLines,healthURL);
+ html+=panel('System health',healthLines.map(para).join('')+'<a style="color:#164e6a" href="'+healthURL+'">Review system health</a>');
  const period='Through '+date+' · Since '+previous.toISOString().slice(0,10);
  const url='https://adexholdings.com/finance.html';
  lines.push('',period,note,url);

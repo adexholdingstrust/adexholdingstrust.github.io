@@ -202,7 +202,7 @@
   </nav>
 </aside>
 <!-- MAIN -->
-<div class="container withSidebar"><nav class="workNav" aria-label="Operations"><a href="/admin.html" aria-current="page">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a><a href="#compliance">Compliance &amp; risk</a></nav>
+<div class="container withSidebar"><nav class="workNav" aria-label="Operations"><a href="/admin.html" aria-current="page">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a><a href="#system-health">System health</a><a href="#compliance">Compliance &amp; risk</a></nav>
   
   <!-- TOP BAR -->
   <div class="nav">
@@ -300,13 +300,22 @@
 </div> <!-- END EVENTS CARD -->
 <!-- SESSION INSIGHTS -->
 <style>
-#compliance{background:#fff;color:#143246;padding:clamp(16px,3vw,32px);margin:24px auto;border:1px solid #ccd6dc;border-top:4px solid #ad8444;border-radius:14px;scroll-margin-top:100px}
-#compliance :is(h2,h3,p,strong){color:#143246}#compliance a{color:#164e6a;text-decoration:underline}
-#compliance button{padding:11px 16px;background:#16384a;color:white;border:0;border-radius:7px;cursor:pointer}
-#compliance :focus-visible{outline:3px solid #976022;outline-offset:3px}
+:is(#compliance,#system-health){background:#fff;color:#143246;padding:clamp(16px,3vw,32px);margin:24px auto;border:1px solid #ccd6dc;border-top:4px solid #ad8444;border-radius:14px;scroll-margin-top:100px}
+:is(#compliance,#system-health) :is(h2,h3,p,strong){color:#143246}:is(#compliance,#system-health) a{color:#164e6a;text-decoration:underline}
+:is(#compliance,#system-health) button{padding:11px 16px;background:#16384a;color:white;border:0;border-radius:7px;cursor:pointer}
+:is(#compliance,#system-health) :focus-visible{outline:3px solid #976022;outline-offset:3px}
 .riskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
 .riskGrid article{padding:16px;background:#f2f6f7;border-radius:10px}
 </style>
+<section id="system-health" aria-labelledby="systemTitle">
+<h2 id="systemTitle">System health</h2>
+<p id="healthStatus" role="status">Loading checks…</p>
+<button type="button" id="healthRefresh">Refresh status</button>
+<p>Latest completed checks from the last 100 runs. A successful email check can include duplicate suppression. It does not confirm inbox delivery.</p>
+<div class="riskGrid" id="healthCards"></div>
+<p><a href="#visits">Visitor summary heartbeat</a> · <a href="/hoa-monitor.html">Review individual accounts</a></p>
+<p>KV remains authoritative. D1 readiness checks database access only. If storage fails, verify saved changes after reloading.</p>
+</section><script defer src="/assets/system-health.js?v=1"></script>
 <section id="compliance" aria-labelledby="riskTitle">
 <h2 id="riskTitle">Compliance &amp; Risk Dashboard</h2>
 <p><a href="/privacy.html">Public notices</a> · <a href="/privacy.html#requests">Privacy requests</a> · <a href="#investorAccess">Investor records</a></p>
