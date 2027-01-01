@@ -175,6 +175,103 @@ function renderSnowball(){
  (root.querySelector('button').onclick=()=>{input.value=initial.extra/100;select.value='';draw();})();
 }
 
+function scheduledLoan(source,today){
+ const p={...source}, rows=[...(p.regular||[])];
+ p.regular=rows;
+ const day=p.paymentDay??15;
+ const shift=(month,n)=>{
+  const date=new Date(month+'-01T12:00:00Z');
+  date.setUTCMonth(date.getUTCMonth()+n);
+  return date.toISOString().slice(0,7);
+ };
+ const due=month=>{
+  if(p.biweekly&&p.anchor){
+   const anchor=Date.parse(p.anchor),start=Date.parse(month+'-01');
+   const interval=14*86400000;
+   return new Date(anchor+(Math.ceil((start-anchor)/interval)+1)*interval).toISOString().slice(0,10);
+  }
+  return month+'-'+String(Math.min(day,new Date(Date.parse(shift(month,1)+'-01T00:00:00Z')-86400000).getUTCDate())).padStart(2,'0');
+ };
+ const net=Math.round(p.monthly*100)-Math.round((p.fee||0)*100);
+ let balance=Math.round(p.principal*100);
+ p.nextDue=null;
+ if(p.paidOn||p.paused||!p.asOf||!Number.isFinite(p.apr)||!(balance>0)||!(net>0))return p;
+ let month=p.nextMonth||shift(p.asOf.slice(0,7),1);
+ for(let i=0;i<1200&&balance>0;i++){
+  const date=due(month);
+  const interest=Math.round(balance*p.apr/1200);
+  const fixed=Math.round(p.fixedPrincipal*100);
+  const principal=Math.min(balance,p.fixedPrincipal?(balance-fixed<=Math.floor((rows.length+1)/2)?balance:fixed):net-interest);
+  if(principal<=0)break;
+  if(date>today){p.nextDue=date;break;}
+  balance-=principal;
+  rows.push({date,principal,interest,fee:Math.round((p.fee||0)*100),balance});
+  p.principal=balance/100;
+  p.asOf=date;
+  month=shift(month,1);
+ }
+ p.nextMonth=month;
+ return p;
+}
+function renderWealth(){
+ const root=document.getElementById('wealth');
+ if(!root)return;
+ const unit=root.querySelector('[aria-pressed=true]').dataset.unit;
+ for(const b of root.querySelectorAll('[data-unit]'))b.onclick=()=>{
+  root.querySelectorAll('[data-unit]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  renderWealth();
+ };
+ const now=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date()),month=now.slice(0,7);
+ const fmt=x=>x==null?'—':x.toLocaleString('en-US',{style:'currency',currency:unit,maximumFractionDigits:2});
+ const list=Object.entries(plans).filter(([id])=>id.startsWith('lagos-')===(unit==='NGN')).map(([id,p])=>{
+  const auto=p.autoValue;
+  const val=p.manualValue&&(!auto||p.valueDate>=auto.date)?{source:'Manual',date:p.valueDate,value:p.manualValue}:auto;
+  const debt=p.paidOn?0:p.principal??null;
+  const home=id.startsWith('co-')||id.startsWith('ca-')||id.startsWith('lagos-');
+  const record=FINANCIALS[id]||{};
+  const rent=unit==='NGN'?(p.rentStart<=month&&p.rentEnd>=month?p.annualRent/12:null):record.rent==null?null:num(record.rent);
+  const service=!debt?0:p.fixedPrincipal?Math.min(debt,p.fixedPrincipal)+debt*p.apr/1200:p.monthly;
+  return {id,p,val,debt,home,rent,service};
+ });
+ const target=document.getElementById('wealthMetrics'),rows=document.getElementById('wealthRows'),forecast=document.getElementById('wealthForecast');
+ rows.replaceChildren();forecast.replaceChildren();
+ if(!list.length){target.textContent='No private records available. Sign in and refresh.';return}
+ const sum=(items,fn)=>items.reduce((s,r)=>s+fn(r),0);
+ const known=list.filter(r=>r.val&&r.debt!=null);
+ const total=sum(known,r=>r.val.value),borrowed=sum(known,r=>r.debt);
+ const tile=(name,n,sub)=>'<div class="tile"><small>'+name+'</small><strong>'+n+'</strong><small>'+sub+'</small></div>';
+ const income=list.filter(r=>r.home&&r.rent!=null&&r.debt!=null&&r.service!=null),rent=sum(income,r=>r.rent),service=sum(income,r=>r.service||0);
+ target.innerHTML='<div class="tiles">'+tile('Market estimates',fmt(known.length?total:null),known.length+' of '+list.length+' valued')+tile('Estimated equity',fmt(known.length?total-borrowed:null),'Valued properties only')+tile('Loan to value',total?(100*borrowed/total).toFixed(1)+'%':'—','Valued properties only')+tile('All known debt',fmt(sum(list,r=>r.debt||0)),list.filter(r=>r.debt===0).length+' debt-free · '+list.filter(r=>r.debt==null).length+' unknown')+'</div>'+
+ '<div class="wline"><h3>Rental cash flow</h3><small>'+income.length+' of '+list.filter(r=>r.home).length+' rentals with rent figures</small></div><div class="tiles">'+tile('Monthly gross rent',fmt(income.length?rent:null),'Annual leases spread over 12 months')+tile('After scheduled payments',fmt(income.length?rent-service:null),'Monthly · includes loan escrow')+tile('Annualized remainder',fmt(income.length?(rent-service)*12:null),'At current rent and payment rates')+tile('After payoff',fmt(income.length?rent:null),'Monthly gross at current rent')+'</div><p><small>Before separate taxes, insurance, HOA, management, vacancies and maintenance. Excludes land payments. These figures are not net income.</small></p>';
+ const rate=document.getElementById('wealthRate');
+ function draw(){
+  if(!rate.value||!rate.checkValidity()){forecast.textContent='Enter an annual change from −20% to 20%.';return}
+  forecast.innerHTML='<div class="tiles">'+[5,10,20].map(years=>{
+   const end=new Date(month+'-01T12:00Z');end.setUTCFullYear(end.getUTCFullYear()+years);
+   const debt=sum(known,r=>r.debt?scheduledLoan(r.p,end.toISOString().slice(0,7)+'-31').principal:0);
+   const value=total*Math.pow(1+Number(rate.value)/100,years);
+   return tile(years+' years · equity',fmt(known.length?value-debt:null),'Debt '+fmt(known.length?debt:null)+' · '+known.length+' valued');
+  }).join('')+'</div>';
+ }
+ rate.oninput=draw;draw();
+ for(const {id,p,val,debt} of list){
+  const tr=rows.insertRow(),card=document.querySelector('[data-loan="'+id+'"]');
+  const cell=x=>{const td=tr.insertCell();td.textContent=x;return td};
+  cell(card?.querySelector('strong')?.textContent||id);
+  const price=cell(val?fmt(val.value):'Value needed');
+  if(val){const sub=document.createElement('small');sub.style.display='block';sub.textContent=val.source+' · '+val.date+(Date.parse(now)-Date.parse(val.date)>120*86400000?' · Review':'');price.append(sub)}
+  cell(fmt(debt));cell(fmt(val&&debt!=null?val.value-debt:null));cell(val&&debt!=null?(100*debt/val.value).toFixed(1)+'%':'—');
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Edit';
+  btn.onclick=()=>{
+   if(!card)return;
+   const search=document.getElementById('loanSearch'),group=document.getElementById('loanGroup');
+   if(search)search.value='';if(group)group.value='';search?.oninput?.();
+   card.hidden=false;card.querySelector('details:not(.principal-history)').open=true;
+   card.querySelector('[data-market]')?.focus();card.scrollIntoView({block:'center'});
+  };
+  cell('').append(btn);
+ }
+}
 function renderAcquisitions(only){
  renderSnowball();
  const summary=document.getElementById('biweeklySummary');
@@ -293,6 +390,8 @@ function renderAcquisitions(only){
   const holders={'':'Unconfirmed',trust:'Adex Holdings Trust',financier:'Financier',other:'Other'};
   if(plan.acquired)metric('Purchased',plan.acquired);
   if(plan.cash)metric('Purchase method','Cash');
+  if(plan.loanRef)metric('Loan ID',plan.loanRef);
+  if(plan.downPayment)metric('Down payment',format(plan.downPayment));
   if(plan.purchasePrice)metric('Purchase price',format(plan.purchasePrice));
   if(plan.historyNote)add('small',plan.historyNote);
   metric('Deed holder (reported)',holders[plan.holder||'']);
@@ -304,10 +403,11 @@ function renderAcquisitions(only){
   const summary=document.createElement('summary');summary.textContent='Edit loan and milestones';summary.style.cssText='cursor:pointer;font-weight:600;padding:12px 0';edit.append(summary);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
   const terms={};
-  for(const [key,label,type] of [['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
+  for(const [key,label,type] of [['manualValue','Manual market value','number'],['valueDate','Valuation date','date'],['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
    const l=document.createElement('label'),input=document.createElement('input');
    l.style.cssText='display:block;margin:10px 0;font-size:13px';
    if(plan.fixedPrincipal&&key==='monthly'){input.readOnly=true;l.title='Original installment. Actual interest declines monthly.'}
+   if(key==='manualValue')input.dataset.market='1';
    input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';
    if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}
    if(type==='date')input.max=today;
@@ -435,6 +535,7 @@ function renderAcquisitions(only){
     data[k]=cb.checked?date.value:null;
     if(data[k]!==plan[k])changes.push(label+' — '+(data[k]||'clear confirmation'));
    }
+   if((data.manualValue===null)!==(data.valueDate===null)||data.manualValue===0){msg.textContent='Enter a positive value and date or clear both.';return}
    data.holder=holder.value||null;
    if(data.holder!==(plan.holder||null))changes.push('Deed holder — '+holders[holder.value]);
    data.paused=pause.checked;
@@ -458,6 +559,7 @@ function renderAcquisitions(only){
   };
  }
  filter();
+ renderWealth();
 }
 let COUNTY_TAX_ACTUALS = new Map();
 let HOA_ASSESSMENT_ACTUALS = new Map();
@@ -926,6 +1028,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 function renderTable() {
+  renderWealth();
   const body = $("financeBody");
   if (!body) return; // financials.html does not have the table
 

@@ -446,7 +446,37 @@ tr {
 <link rel="stylesheet" href="/assets/workspace.css?v=2"></head>
 
 <body data-page="finance">
-<div class="wrap"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html" aria-current="page">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a></nav>
+<div class="wrap"><nav class="workNav" aria-label="Operations"><a href="/admin.html">Dashboard</a><a href="/report.html">Reports</a><a href="/finance.html" aria-current="page">Finance</a><a href="/financials.html">Edit financials</a><a href="/hoa-monitor.html">Payments & taxes</a><a href="/admin.html#investorAccess">Investor access</a><a href="#wealth">Portfolio wealth</a></nav>
+<style>
+#wealth{margin:18px 0;scroll-margin-top:20px}
+#wealth .wbar,#wealth .wline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#wealth .wbar{background:#153646;color:white;padding:18px;border-bottom:3px solid #b89b60}
+#wealth h2,#wealth h3{margin:4px 0}
+#wealth button{background:transparent;color:inherit;border:1px solid #8396a4;border-radius:8px;padding:9px;cursor:pointer}
+#wealth button[aria-pressed=true]{background:#f9edcf;color:#173343}
+#wealth .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:16px 0}
+#wealth .tile{border:1px solid #879baf59;padding:15px;border-radius:12px}
+#wealth strong{display:block;font-size:1.18rem;overflow-wrap:anywhere;margin:7px 0}
+#wealth small{opacity:.85;line-height:1.6}
+#wealth input{width:78px;padding:8px}
+#wealth .wscroll{overflow:auto}
+#wealth table{min-width:680px;width:100%;font-size:14px;border-collapse:collapse}
+#wealth td,#wealth th{padding:12px 8px;text-align:right;border-bottom:1px solid #889cb044}
+#wealth td:first-child,#wealth th:first-child{text-align:left}
+#wealth .meter{height:5px;background:#8292a333;border-radius:8px}
+#wealth .meter div{background:#429e8c;height:100%;border-radius:8px}
+#wealth summary{cursor:pointer;padding:14px 0;font-weight:600}
+</style>
+<section class="card" id="wealth">
+<div class="wbar"><div><small>ADEX HOLDINGS TRUST</small><h2>Portfolio wealth</h2></div><div><button type="button" data-unit="USD" aria-pressed="true">United States · USD</button> <button type="button" data-unit="NGN" aria-pressed="false">Nigeria · NGN</button></div></div>
+<div class="cardBody">
+<div id="wealthMetrics">Loading private records…</div>
+<div class="wline"><h3>Equity outlook</h3><label>Annual value change (%) <input id="wealthRate" type="number" min="-20" max="20" step="0.1" value="0"></label></div>
+<div id="wealthForecast" aria-live="polite"></div>
+<small>Scenario only. Values start at the latest available estimate. Scheduled principal reduces debt. Future snowball payments, extra biweekly payments, sale costs and taxes on a sale are excluded.</small>
+<details open><summary>Property values and equity</summary><div class="wscroll"><table><thead><tr><th>Property</th><th>Market estimate</th><th>Debt</th><th>Equity</th><th>Loan to value</th><th>Record</th></tr></thead><tbody id="wealthRows"></tbody></table></div></details>
+<small>Estimates over 120 days old are flagged. The newest dated estimate wins. Use Edit to enter a value from an appraisal or remove a manual entry. Purchase price is kept separate.</small>
+</div></section>
  <!-- PRINT HEADER (PDF ONLY) -->
 <div class="pdfHeader">
   <img src="https://adexholdings.com/assets/logo.png"
@@ -611,7 +641,7 @@ tr {
 <script src="/finance-live.js?v=milestone2"></script>
 <script src="/monitoring/snowball.js?v=3195531"></script>
 <script src="/monitoring/interest.js?v=1"></script>
-<script src="/finance.js?v=interest1"></script>
+<script src="/finance.js?v=wealth7"></script>
 
 </body>
 </html>
