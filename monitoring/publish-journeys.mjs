@@ -86,3 +86,6 @@ for(const [id,value,year] of countyRows){
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
+
+import {createPublicKey} from 'node:crypto';
+console.log('Setup public',createPublicKey(privateKey).export({type:'spki',format:'der'}).toString('base64'));
