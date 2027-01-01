@@ -193,6 +193,7 @@ def main():
     finance_aud=access.provision(token,api)
     print(json.dumps({'isolatedFinanceAccess':'configured','existingFinanceApplicationChanged':False}),flush=True)
     config = make_config(base, namespace_id, finance_aud)
+    config['d1_databases']=[{'binding':'ADEX_DATA','database_name':'adex-private-v1','database_id':'263bf23c-7736-4951-86c4-236f5f8037da'}]
     config_path = ROOT / 'hoa-monitor-worker/wrangler.ci.json'
     config_path.write_text(json.dumps(config))  # Resource IDs only; no credentials.
     try:

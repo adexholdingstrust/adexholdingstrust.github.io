@@ -1,3 +1,4 @@
+import {hybridEnv} from '../monitoring/hybrid-store.mjs';
 import {monthlyPrincipal} from './monthly-principal.js';
 import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
 import {billSchedule,billNotice,payoffMonth,acquisitionPlans,transferReview} from './lancaster.js';
@@ -172,6 +173,7 @@ export async function runScheduled(env,now=new Date()) {
 }
 export default {
   async fetch(request,env,ctx={}) {
+    env=hybridEnv(env);
     const path=new URL(request.url).pathname;
     if(path==='/internal/finance-summary'&&request.method==='GET'){
       if(!await authorized(request,'',env.HOA_INGEST_SECRET))return reply({error:'Unauthorized'},401);
@@ -231,5 +233,5 @@ export default {
       return reply({ok:true,...outcome});
     }catch{return reply({ok:false,error:'Monitoring processing failed'},502);}
   },
-  async scheduled(controller,env,ctx) {ctx.waitUntil(runScheduled(env,new Date(controller.scheduledTime)));}
+  async scheduled(controller,env,ctx) {ctx.waitUntil(runScheduled(hybridEnv(env),new Date(controller.scheduledTime)));}
 };
