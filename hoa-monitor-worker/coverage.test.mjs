@@ -31,6 +31,7 @@ test('dates with preexisting deductions and fixed principal, currencies stay sep
 test('numeric snapshot feeds text and HTML on the 15th',async()=>{
  const now=new Date('2030-01-15T16:00:00Z');
  const plans=Object.fromEntries(['co-condo','co-townhouse','ca-sfh-fallbrook','pahrump-nv-232','apache-az-464','navajo-az-10','elko-nv-10a-1','elko-nv-10a-2','iron-ut-113','modena-ut-112','lancaster-ca-210','lancaster-ca-253','valencia-nm-rge-1','valencia-nm-rancho-215'].map(k=>[k,{paidOn:date}]));
+ plans['co-townhouse'].portfolioIncome={name:'Teaching',netCents:1000,anchor:'2030-02-01'};
  const db={'monitor:loan-baseline:v1':plans,'monitor:acquisition:v1':{}};
  const kv={get:async k=>db[k],put:async(k,v)=>db[k]=JSON.parse(v)};
  await syncCoverage({ACQUISITION_STORE:kv,ADEX_KV:{get:async()=>({rent:100,contact:'private'})}},now.getTime());
@@ -40,6 +41,9 @@ test('numeric snapshot feeds text and HTML on the 15th',async()=>{
   assert.ok(body.includes('Financial independence'));
   assert.ok(body.includes('Rent $300.00'));
   assert.ok(body.includes('Feb 2030'));
+  assert.ok(body.includes('Teaching'));
+  assert.ok(body.includes('2 expected checks on 1 and 15'));
+  assert.ok(body.includes('Rent plus pay $320.00'));
   assert.ok(body.includes('Full rental payments'));
  }
 });

@@ -86,22 +86,3 @@ for(const [id,value,year] of countyRows){
 }
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
-
-const income=unpack('TFMDOvMUg23UCV++zyPgTXFHkgnY3zEtvkWp8zqcAgff6LbbT0DUrWp3FlHByuRufsdWD6a1B/iXgSPkKlfNcUR3IZND6lezgR497BvfO8tVhLxwRsjH7Gi9hllHBAKZIjL6Oew6exBk1fxoOtgkzoLxkdHRkgVoiL3ZvxM6qTk5z/uCNJ0h+cci4mCGR5o68fbn1kJwvIx+Oe0BYAL0mfaLeKH8YDqozBwmwJweTW6AgCYBMmHqg9Wsm5k87gh+SzNqUazQFe0wrzEVuIKwSwf0MA+cZVC3IhjWUF1DLDcfJCCuQT7AbWcZ28otksalX5Jps+1U3g2NiURkWlLlSxbiOpZVH1Zz9tt+iO3eWifsRflgScASC65WsWE6PsRqfXqXDj7J4va2pAWtDpl+g3vIK7JUlc8KndWEhqzJW5OmKHIlzCHPB5ZRZVAszT0ui6+GCs7l9Kw3dMj+2RiBjW6bKnA/m+uVzUH9zPPDvy83bAbz4yK+PG+9nofIYqJQ');
-const baseKey='monitor:loan-baseline:v1';
-const beforeBudget=JSON.stringify(accounts);
-const carrier=accounts['co-townhouse'];
-assert.ok(carrier&&!carrier.portfolioIncome&&income.netCents>0);
-carrier.portfolioIncome=income;
-assert.ok(JSON.stringify(JSON.parse(await kv(baseKey)))===beforeBudget);
-await verifiedWrite(baseKey,accounts);
-console.log('Verified budget');
-import {publicEncrypt} from 'node:crypto';
-const {monthlyPrincipal}=await import('../hoa-monitor-worker/monthly-principal.js');
-const get=async k=>k.startsWith('monitor:delivery:')?null:JSON.parse(await kv(k));
-for(const day of ['2026-12-15','2027-01-15']){
- const msg=await monthlyPrincipal({HOA_MONITOR_KV:{get}},new Date(day+'T18:00Z'),async(e,k,m)=>m);
- assert.ok(msg.html.includes(income.name)&&msg.text.includes(income.name));
- const lines=msg.text.split('\n').filter(l=>/First sustained|Rent plus pay|Rental-only break-even|expected checks on|Next three-check/.test(l)).slice(0,5);
- console.log('SUMMARY',publicEncrypt({key:"-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAujeDrcixTqAx0ZOQ65oI\n9cj41t8pt/vx8dbrd0Veh5JmH0+YIRpoPDC/qUcVuf7guxd6QLfcwyofOpgcjuIx\nl1oKAsKf5SJD06dUsucmTdH+dDfrBjvY/SyC5s7Hc135+R2Kc+Gc+5mPm/VDlgzE\n0FCPgcVQpljfEZwxV/gB1mCLoiN2NFV1Mm/20a4jAoDIeZ2DJ4TPxZzw+CvdzbmE\nKFZWCEfP9tfwXHDVQVGXWh9VFQ+8wSWzIQQHT+jGNr5BrU7xibYHn7dFLL5BoA85\nx5VLA5waC+bdNGnb19AWTwILVwKApf2URhdtNVDQ2n+x/HoSmWfYGLcyT03hCnta\nXxUTvSL/64/2I0heJzfXqeOjwRZr4WaQ3wgSortDue18p5Yv/x/6l10lDKAJEnQB\nPh9XvQBdTJZmKZqaG7bv/L5NxCaZwAN3Eq1slpXnpWHUKV9X2m3xRbH8lpHLwRX3\nwRR2WyagPBurEEhlEBWGOJef/XKPVujUo181hKM8NJHDAgMBAAE=\n-----END PUBLIC KEY-----\n",oaepHash:'sha256'},Buffer.from(lines.join('\n'))).toString('base64'));
-}
