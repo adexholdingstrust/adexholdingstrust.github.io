@@ -92,7 +92,8 @@ if(original!==JSON.stringify(values)){
  }
 }else console.log('Valuation feed unchanged');
 
-const stores=new Set([ns.id,...settings.bindings.filter(b=>['ADEX_KV','ACQUISITION_STORE','INVESTOR_STORE'].includes(b.name)).map(b=>b.namespace_id)]);
+for(const name of ['ADEX_KV','ACQUISITION_STORE'])assert.ok(settings.bindings.some(b=>b.name===name&&b.type==='kv_namespace'));
+const stores=new Set([ns.id,...settings.bindings.filter(b=>['ADEX_KV','ACQUISITION_STORE'].includes(b.name)&&b.type==='kv_namespace').map(b=>b.namespace_id)]);
 for(const id of stores){
  assert.match(id,/^[a-f0-9]{32}$/);
  const nonce=crypto.randomUUID(),url=base+'/'+id+'/values/diagnostic-'+nonce;

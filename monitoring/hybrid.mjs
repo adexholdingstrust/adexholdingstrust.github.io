@@ -6,7 +6,12 @@ async function cf(path,body){
  return d.result;
 }
 const name='adex-private-v1',path='/d1/database';
-const databases=await cf(path+'?per_page=100');
+let databases;
+try{databases=await cf(path+'?per_page=100')}catch(e){
+ if(!process.env.ADEX_FALLBACK||process.env.ADEX_FALLBACK===process.env.CLOUDFLARE_API_TOKEN||!/401|403/.test(e.message))throw e;
+ process.env.CLOUDFLARE_API_TOKEN=process.env.ADEX_FALLBACK;
+ databases=await cf(path+'?per_page=100');
+}
 let db=databases.find(x=>x.name===name);
 if(!db){
  if(databases.length>=10)throw Error('No free slots');
