@@ -23,7 +23,21 @@ async function check(){
  }catch{}
  return describe([]);
 }
-globalThis.adexSystem={describe,check};
+function quota(q,now=Date.now()){
+ if(!q||!Number.isFinite(q.at)||q.day!==new Date(now).toISOString().slice(0,10)||now-q.at>4*3600000)return ['Waiting for current usage figures.'];
+ const lines=['Estimated daily usage · '+new Date(q.at).toISOString().slice(0,16).replace('T',' ')+' UTC'];
+ for(const [field,name,max] of [['kvWrites','KV writes',1000],['kvLists','KV lists',1000],['kvReads','KV reads',100000],['kvDeletes','KV deletes',1000],['d1Writes','D1 rows written',100000],['d1Reads','D1 rows read',5000000]]){
+  const n=q[field],p=100*n/max;
+  lines.push(name+' · '+(Number.isFinite(n)?n.toLocaleString('en-US')+' / '+max.toLocaleString('en-US')+' · '+p.toFixed(1)+'% · '+(p>=90?'Critical':p>=80?'Warning':p>=60?'Advisory':'Normal'):'Unavailable'));
+ }
+ return lines;
+}
+function details(snapshot){
+ if(!snapshot)return ['Private health data unavailable.'];
+ const fmt=t=>t?new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Los_Angeles'})+' PT':'No record';
+ return ['Last verified D1 copy · '+fmt(snapshot.backup),'Last finance write or import · '+fmt(snapshot.finance),'Visitor service · '+fmt(snapshot.journey?.checked)+(snapshot.journey?.failure?' · Check failed':''),'Latest accepted monitoring email · '+fmt(snapshot.email),'Recorded email failures in 24 hours · '+snapshot.failed,...quota(snapshot.quota)];
+}
+globalThis.adexSystem={describe,check,quota,details};
 if(typeof document==='undefined')return;
 const el=id=>document.getElementById(id);
 const date=t=>Number.isFinite(t)?new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'}):'Unavailable';
@@ -31,7 +45,14 @@ const item=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;r
 async function refresh(){
  const button=el('healthRefresh'),out=el('healthCards'),msg=el('healthStatus');
  button.disabled=true;msg.textContent='Checking recent activity…';
- const results=await check();
+ const [results,snapshot]=await Promise.all([check(),fetch('/api/admin/investors',{method:'POST',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'systemHealth'})}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+ const extra=el('healthUsage');
+ extra.replaceChildren();
+ for(const line of details(snapshot)){
+   const row=item('p',line);
+   if(/Critical|Warning|Check failed/.test(line))row.style.cssText='color:#97261d;font-weight:700';
+   extra.append(row);
+ }
  out.replaceChildren();
  for(const row of results){
  const card=item('article',''),status=item('p',row.status);
@@ -42,7 +63,7 @@ async function refresh(){
  out.append(card);
  }
  const issues=results.filter(r=>r.status!=='Passed').length;
- msg.textContent=issues?issues+' checks need attention or verification.':'All recent workflow checks passed.';
+ msg.textContent=!snapshot?'Private metrics unavailable. Check your session.':details(snapshot).some(l=>/Critical|Warning|Check failed/.test(l))?'Usage or service alert. Check the details below.':issues?issues+' checks need attention or verification.':'All recent workflow checks passed.';
  button.disabled=false;
 }
 el('healthRefresh').onclick=refresh;refresh();

@@ -27,26 +27,40 @@ try{
  await run('INSERT INTO adex_records(k,val,changed,expires) VALUES (?,?,?,unixepoch()+300)',[id,val,Date.now()]);
  if((await run('SELECT val FROM adex_records WHERE k=?',[id]))[0]?.val!==val)throw Error('D1 readback failed');
 }finally{await run('DELETE FROM adex_records WHERE k=?',[id])}
-await run("INSERT INTO adex_backup SELECT * FROM adex_records WHERE k NOT LIKE 'journey:open:%' AND k NOT LIKE 'health:%' ON CONFLICT(k) DO UPDATE SET val=excluded.val,meta=excluded.meta,expires=excluded.expires,changed=excluded.changed WHERE adex_backup.changed<>excluded.changed OR adex_backup.val<>excluded.val");
-const [{n}]=await run("SELECT count(*) n FROM adex_records a LEFT JOIN adex_backup b USING(k) WHERE a.k NOT LIKE 'journey:open:%' AND a.k NOT LIKE 'health:%' AND (a.val IS NOT b.val OR a.expires IS NOT b.expires OR a.meta IS NOT b.meta)");
+await run("INSERT INTO adex_backup SELECT * FROM adex_records WHERE k NOT LIKE 'journey:open:%' AND k NOT LIKE 'health:%' AND k NOT LIKE 'rl:%' ON CONFLICT(k) DO UPDATE SET val=excluded.val,meta=excluded.meta,expires=excluded.expires,changed=excluded.changed WHERE adex_backup.changed<>excluded.changed OR adex_backup.val<>excluded.val");
+const [{n}]=await run("SELECT count(*) n FROM adex_records a LEFT JOIN adex_backup b USING(k) WHERE a.k NOT LIKE 'journey:open:%' AND a.k NOT LIKE 'health:%' AND a.k NOT LIKE 'rl:%' AND (a.val IS NOT b.val OR a.expires IS NOT b.expires OR a.meta IS NOT b.meta)");
 if(n)throw Error('Backup differs, retry after concurrent updates');
 await run("INSERT OR REPLACE INTO migration_state VALUES ('verified',?)",[Date.now()]);
 console.log('Storage readback and mirror verified');
-const settings=await cf('/workers/scripts/adex-trust-security/settings');
-const namespace=settings.bindings.find(b=>b.name==='ADEX_KV'&&b.type==='kv_namespace').namespace_id;
-const storage='/storage/kv/namespaces/'+namespace;
-const keys=await cf(storage+'/keys?prefix=financials_v1%3A&limit=1000');
-if(!keys.length||keys.length>=1000)throw Error('Review finance source size');
-for(const row of keys){
- const key=row.name;
- if(!key.startsWith('financials_v1:')||row.expiration)throw Error('Unexpected source');
- const raw=await fetch(base+storage+'/values/'+encodeURIComponent(key),{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN},redirect:'error'});
- if(!raw.ok)throw Error('Financial source unavailable');
- const val=await raw.text();
- await run("INSERT OR IGNORE INTO adex_records (k,val,changed) VALUES(?,?,?)",[key,val,Date.now()]);
- if((await run('SELECT val FROM adex_records WHERE k=?',[key]))[0].val!==val)throw Error('Review simultaneous finance edit');
+const day=new Date().toISOString().slice(0,10);
+async function stats(fragment){
+ const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({query:'{viewer{accounts(filter:{accountTag:"8956c5a630c91f81296ffb3e8f9a7532"}){data:'+fragment+'}}}'})});
+ const v=await r.json(),rows=v.data?.viewer?.accounts?.[0]?.data;
+ if(!rows)throw Error('Usage metrics unavailable '+v.errors?.[0]?.message?.replace(/[a-f0-9]{20,}/g,'-')?.slice(0,125));
+ return rows;
 }
-console.log('Verified financial records',keys.length);
+const kv=await stats('kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+day+'"}){dimensions{actionType} sum{requests}}');
+const d1=await stats('d1AnalyticsAdaptiveGroups(limit:10,filter:{date:"'+day+'"}){sum{rowsRead rowsWritten}}');
+const used=Object.fromEntries(kv.map(x=>[x.dimensions.actionType,x.sum.requests]));
+if(!d1.length)throw Error('D1 statistics unavailable');
+const report={at:Date.now(),day,kvWrites:used.write??0,kvLists:used.list??0,kvReads:used.read??0,kvDeletes:used.delete??0,d1Writes:d1[0].sum.rowsWritten,d1Reads:d1[0].sum.rowsRead};
+await run("INSERT OR REPLACE INTO adex_records(k,val,changed) VALUES('system:quota',?,?)",[JSON.stringify(report),report.at]);
+console.log('Private usage snapshot updated');
 
-await run("INSERT OR IGNORE INTO adex_records SELECT * FROM adex_backup WHERE (k LIKE 'monitor:milestones:%' OR k LIKE 'monitor:delivery:%' OR k LIKE 'monitor:snapshot:%' OR k LIKE 'monitor:payment-state%' OR k LIKE 'monitor:hoa-progress:%' OR k LIKE 'risk:review:%') AND (expires IS NULL OR expires>unixepoch())");
-await import('./activate.mjs');
+import {adexHealth} from './health-data.mjs';
+import {hybridEnv} from './hybrid-store.mjs';
+const db={prepare(sql){
+ const make=params=>({first:async()=> (await run(sql,params))[0],all:async()=>({results:await run(sql,params)}),run:async()=>{await run(sql,params);return {success:true}}});
+ return {...make([]),bind:(...params)=>make(params)};
+}};
+const privateHealth=await adexHealth(db);
+if(!privateHealth?.backup||!privateHealth?.quota)throw Error('Health panel data unavailable');
+const key='monitor:milestones:probe-'+crypto.randomUUID();
+const open=()=>hybridEnv({ADEX_DATA:db,ACQUISITION_STORE:{},HOA_MONITOR_KV:{}});
+try{
+ await open().ACQUISITION_STORE.put(key,JSON.stringify({probe:val}),{expirationTtl:300});
+ if((await open().HOA_MONITOR_KV.get(key,'json'))?.probe!==val)throw Error('Save verification failed');
+}finally{await run('DELETE FROM adex_records WHERE k=?',[key])}
+const [{n:finance}]=await run("SELECT count(*) n FROM adex_records WHERE k LIKE 'financials_v1:%'");
+const [{n:fresh}]=await run("SELECT count(*) n FROM adex_records WHERE k LIKE 'monitor:snapshot:%' AND changed>?",[Date.now()-86400000]);
+console.log('Verified dashboard persistence, private health data, finance count and recent snapshots',finance,fresh);

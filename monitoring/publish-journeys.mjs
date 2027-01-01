@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
 const root='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/workers/scripts/adex-trust-security';
-const pin='1ef895509de05347cf8f251f278e6f57ac8750fc5e6c3cd2f0fdde370a5faefc';
+const pin='e64aa7f179997703a1918263b5c26281e60b701c27da9739c0fb162026a8c0c8';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function api(path,body,method) {
  const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};

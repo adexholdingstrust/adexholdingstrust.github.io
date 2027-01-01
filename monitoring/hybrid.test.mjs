@@ -9,3 +9,9 @@ test('Health excludes skipped jobs and does not claim an old pass is current',()
  assert.equal(state([{...sample,conclusion:'skipped'},{...sample,conclusion:'failure'}]),'Failed');
  assert.equal(state([{...sample,updated_at:new Date(now-48*3600000).toISOString()}]),'Stale');
 });
+test('Quota levels and expired snapshots',()=>{
+ const now=Date.now(),q={at:now,day:new Date(now).toISOString().slice(0,10),kvWrites:900,kvLists:800,d1Writes:60000,d1Reads:1500};
+ const lines=adexSystem.quota(q,now).join(' ');
+ for(const state of ['Critical','Advisory','Warning','Normal'])assert.ok(lines.includes(state));
+ assert.match(adexSystem.quota(q,now+86400000)[0],/Waiting/);
+});

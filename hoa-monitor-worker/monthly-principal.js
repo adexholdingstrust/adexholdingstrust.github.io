@@ -1,3 +1,4 @@
+import {adexHealth} from '../monitoring/health-data.mjs';
 import '../assets/system-health.js';
 import '../assets/compliance.js';
 import '../monitoring/coverage.js';
@@ -241,6 +242,7 @@ export async function monthlyPrincipal(env,now,deliver,preview=false){
  try{
   const summary=await kv.get('monitor:health','json');
   if(summary?.lastScheduledAt)healthLines.push('Last scheduled review · '+summary.lastScheduledAt+' · '+summary.checked+' checked, '+summary.missing+' missing, '+summary.failed+' failed');
+  if(env.ADEX_DATA)healthLines.push(...globalThis.adexSystem.details(await adexHealth(env.ADEX_DATA)));
   if(env.HOA_INGEST_SECRET){
    for(const r of await globalThis.adexSystem.check())healthLines.push(r.label+' · '+r.status+(Number.isFinite(r.at)?' · '+new Date(r.at).toISOString().slice(0,10):''));
   }
