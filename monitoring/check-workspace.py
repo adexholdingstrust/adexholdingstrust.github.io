@@ -15,6 +15,8 @@ with sync_playwright() as p:
   if url.hostname!='adexholdings.com':return route.abort()
   if path in ('api/investor','api/admin/investors'):
    b=req.post_data_json
+   if b.get('action')=='compliance':return route.fulfill(json={'scan':None,'reviews':{}})
+   if b.get('action')=='review':return route.fulfill(json={'status':b['status'],'at':1700000000000})
    history.append(b)
    return route.fulfill(json={'grants':[],'people':[],'audit':[],'email':'sample@example.invalid','items':[{'title':'Sample entry','id':'one','details':'Sample value'}]})
   if path=='api/finance-api/financials' and url.query:
@@ -29,6 +31,11 @@ with sync_playwright() as p:
    tab.goto('https://adexholdings.com/'+page+'.html',wait_until='load')
    tab.wait_for_timeout(300)
    if page=='admin':
+    tab.locator('#riskBody .riskGrid article').first.wait_for()
+    assert tab.locator('#riskBody .riskGrid article').count()==7
+    tab.once('dialog',lambda d:d.accept())
+    tab.locator('#riskBody button').first.click()
+    tab.wait_for_function("document.querySelector('#riskMessage').textContent.includes('saved')")
     tab.locator('#vaContent').wait_for()
     assert not tab.locator('#vaChoices input').is_checked()
     tab.locator('#vaEmail').fill('example@example.invalid')

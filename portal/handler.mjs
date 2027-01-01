@@ -24,13 +24,27 @@ export async function investorPortal(request,env,ctx,admin){
  }
  const body=await request.json().catch(()=>null);
  if(!body||typeof body.action!=='string')return reply(400);
+ if(admin&&['compliance','review'].includes(body.action)){
+  const store=env.ACQUISITION_STORE;
+  const ids=['notices','housing','rights','claims','privacy','investors','access'];
+  if(body.action==='review'){
+   if(!ids.includes(body.item)||!['reviewed','open'].includes(body.status))return reply(400);
+   const row={status:body.status,at:Date.now()};
+   await store.put('risk:review:'+body.item,JSON.stringify(row),{expirationTtl:31536000});
+   return reply(200,row);
+  }
+  const scan=await store.get('risk:scan:v1','json');
+  const reviews=Object.fromEntries(await Promise.all(ids.map(async k=>[k,await store.get('risk:review:'+k,'json')])));
+  return reply(200,{scan,reviews});
+ }
+ if(!admin&&body.action==='verify'&&body.agreement!=='confidential-2027-01')return reply(400);
  const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
  const session=(request.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-adexIR=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
  const fresh=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
  const code=body.action==='code'?String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0'):String(body.code||'');
  const hash=await sha(String(body.email).trim().toLowerCase()+':'+code+':'+env.BREVO_API_KEY);
  const vault=env.INVESTOR_STORE.get(env.INVESTOR_STORE.idFromName('registry-v1'));
- const input={actor,admin,token:await sha(session),newToken:await sha(fresh),hash,ip:await sha(request.headers.get('cf-connecting-ip')||'none'),body:{...body,code:undefined}};
+ const input={actor,admin,token:await sha('confidential-2027-01:'+session),newToken:await sha('confidential-2027-01:'+fresh),hash,ip:await sha(request.headers.get('cf-connecting-ip')||'none'),body:{...body,code:undefined}};
  const result=await (await vault.fetch('https://private.local/',{method:'POST',body:JSON.stringify(input)})).json();
  if(!admin&&body.action==='code'){
   if(result.send)ctx.waitUntil((async()=>{

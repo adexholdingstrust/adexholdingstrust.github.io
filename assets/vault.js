@@ -38,7 +38,7 @@
   }
  }
  if(!admin){
-  const login=()=>{clear();$('Login').hidden=false;$('Start').hidden=false;$('Verify').hidden=true;$('Code').value='';say('Access is by approval only.')};
+  const login=()=>{clear();$('Agreement').checked=false;$('Login').hidden=false;$('Start').hidden=false;$('Verify').hidden=true;$('Code').value='';say('Access is by approval only.')};
   const read=async()=>{
    try{
     const result=await api('list');$('Login').hidden=true;$('Room').hidden=false;
@@ -46,7 +46,7 @@
    }catch(e){login();if(e.message!=='401')throw e}
   };
   bind('Start',async()=>{await api('code',{email:$('Email').value});$('Start').hidden=true;$('Verify').hidden=false;say('If this address is approved, check your inbox. Wait one minute before requesting another code.');$('Code').focus()});
-  bind('Verify',async()=>{await api('verify',{email:$('Email').value,code:$('Code').value});$('Code').value='';await read()});
+  bind('Verify',async()=>{await api('verify',{agreement:$('Agreement').checked?'confidential-2027-01':'',email:$('Email').value,code:$('Code').value});$('Code').value='';await read()});
   bind('Back',login);bind('Logout',async()=>{clear();await api('logout');login()});
   window.addEventListener('pagehide',clear);
   window.addEventListener('pageshow',()=>run(read));

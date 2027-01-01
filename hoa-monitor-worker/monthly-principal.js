@@ -1,3 +1,4 @@
+import '../assets/compliance.js';
 import '../monitoring/coverage.js';
 import '../monitoring/interest.js';
 import '../monitoring/snowball.js';
@@ -204,6 +205,16 @@ export async function monthlyPrincipal(env,now,deliver,preview=false){
  const forecast=coverage.length?lines.splice(lines.indexOf('Financial independence')-1):[];
  lines.splice(1,0,banner,heading,...alerts,...forecast);
  html='<div style="background:#eff3f5;padding:12px 4px"><div style="max-width:640px;margin:auto;background:white;font:15px/1.5 Arial,sans-serif;color:#163343;overflow-wrap:anywhere"><div style="background:#153749;color:white;padding:20px;border-bottom:4px solid #bf9a59"><img width="50" alt="Adex" src="https://adexholdings.com/assets/logo.png"><br>Adex Holdings Trust · '+banner+'<h1 style="font-size:23px;margin:6px 0">'+title+'</h1></div><div style="padding:16px"><div style="padding:14px;background:#fff5df;color:#533709"><strong>'+heading+'</strong>'+alerts.map(para).join('')+para('These are planning estimates. They do not indicate missed payments.')+'</div>'+coverage.join('')+panel('Loan balances and principal',para('Principal covers the period since the previous report. Zero can mean no payment has been recorded yet. Payoff dates below exclude future optional extra payments.'))+html+'</div><div style="padding:16px;background:#edf3f6">';
+ const riskURL='https://adexholdings.com/admin.html#compliance';
+ let reviewLines;
+ try{
+  const keys=globalThis.adexRisk(null).tasks.map(t=>t.id);
+  const scan=await kv.get('risk:scan:v1','json');
+  const reviews=Object.fromEntries(await Promise.all(keys.map(async k=>[k,await kv.get('risk:review:'+k,'json')])));
+  reviewLines=globalThis.adexRisk(scan,reviews,now.getTime()).lines;
+ }catch{reviewLines=['Review data unavailable. Check the admin dashboard.']}
+ lines.push('','Compliance and risk',...reviewLines,riskURL);
+ html+=panel('Compliance and risk',reviewLines.map(para).join('')+'<a style="color:#164e6a" href="'+riskURL+'">Open private review checklist</a>');
  const period='Through '+date+' · Since '+previous.toISOString().slice(0,10);
  const url='https://adexholdings.com/finance.html';
  lines.push('',period,note,url);

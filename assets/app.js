@@ -9,8 +9,12 @@ const visitTracker = (function visitorTracker(){
   let state, page, active=0, last=Date.now(), input=last, sent=0;
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-  const choiceKey='adex.analytics.choice.v2';
-  const off=()=>navigator.globalPrivacyControl===true||read(optKey)==='1'||read(choiceKey)!=='allow';
+  const choiceKey='adex.analytics.choice.v3';
+  function receipt(){
+   try{const r=JSON.parse(read(choiceKey));if(r?.version==='2027-01'&&['allow','deny'].includes(r.choice)&&Number.isSafeInteger(r.at)&&r.at<=Date.now()&&Date.now()-r.at<180*86400000)return r}catch{}
+   return null;
+  }
+  const off=()=>navigator.globalPrivacyControl===true||read(optKey)==='1'||receipt()?.choice!=='allow';
   const enabled=()=>allowed.includes(location.pathname)&&!off();
   const uuid=()=>crypto.randomUUID();
   const clean=v=>v && /^[a-z0-9_-]{1,48}$/i.test(v)&&!/\d{7}/.test(v)?v:'';
@@ -31,7 +35,7 @@ const visitTracker = (function visitorTracker(){
       old.session=uuid();old.source=source();
     }
     old.last=now;state=old;save(idKey,JSON.stringify(old));
-    return {id:old.id,session:old.session,source:old.source};
+    return {id:old.id,session:old.session,source:old.source,permission:receipt()};
   }
   function meta(type,data){
     if(!enabled())return;
@@ -83,13 +87,16 @@ const visitTracker = (function visitorTracker(){
     const toggle=document.getElementById('visitorChoice'),status=document.getElementById('choiceStatus');
     function sync(){
       if(off())clearIdentity();
-      box.hidden=gpc||read(optKey)==='1'||['deny','allow'].includes(read(choiceKey));
+      try{localStorage.removeItem('adex.analytics.choice.v2');if(!receipt())localStorage.removeItem(choiceKey)}catch{}
+      const stamp=document.getElementById('consentReceipt'),r=receipt();
+      if(stamp)stamp.textContent=r?'Choice recorded on this browser · '+r.choice+' · '+new Date(r.at).toLocaleString()+' · Notice '+r.version:'No current permission recorded.';
+      box.hidden=gpc||read(optKey)==='1'||!!receipt();
       if(toggle){toggle.checked=off();toggle.disabled=gpc}
       if(status)status.textContent=gpc?'Global Privacy Control is on. Analytics are off.':off()?'Visitor analytics are off.':'Visitor analytics are on. You can switch them off here.';
     }
     function choose(allow){
       if(gpc)return;
-      save(optKey,allow?'0':'1');save(choiceKey,allow?'allow':'deny');
+      save(optKey,allow?'0':'1');save(choiceKey,JSON.stringify({choice:allow?'allow':'deny',at:Date.now(),version:'2027-01'}));
       sync();
       if(!box.hidden){box.querySelector('p').textContent='Browser storage is unavailable. Analytics remain off.';return}
       if(allow&&enabled()){
@@ -467,24 +474,6 @@ const coords = extractCoords(l.geo.geometry);
     return;
   }
 })();
-
-/* ================================
-   PROPERTY PAGE EXIT (DWELL END)
-================================ */
-
-window.addEventListener("pagehide", () => {
-  if (!visitTracker.enabled()) return;
-  try {
-    navigator.sendBeacon(
-      "/api/track-public",
-      JSON.stringify({
-        eventType: "page_exit",
-        path: location.pathname,
-        id: window.PROPERTY_ID || null
-      })
-    );
-  } catch {}
-});
 
 /* =======================
    MAPBOX RESIZE FIX (MOBILE)

@@ -39,6 +39,7 @@ test('numeric snapshot feeds text and HTML on the 15th',async()=>{
  const msg=await monthlyPrincipal({HOA_MONITOR_KV:kv},now,async(_,k,msg)=>msg);
  for(const body of [msg.text,msg.html]){
   assert.ok(body.includes('Financial independence'));
+  assert.ok(body.includes('Compliance and risk')&&body.includes('admin.html#compliance'));
   assert.ok(body.includes('Rent $300.00'));
   assert.ok(body.includes('Feb 2030'));
   assert.ok(body.includes('Teaching'));

@@ -11,6 +11,7 @@ export function adexJourneys(){
    const device=/iPad|Tablet/i.test(ua)?'Tablet':/Mobile|Android/i.test(ua)?'Mobile':'Desktop';
    const browser=/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Other';
    const e={v:j.id,s:j.session,p:j.token,t:now};
+   if(j.permission?.choice==='allow'&&j.permission.version==='2027-01'&&Number.isSafeInteger(j.permission.at))e.consent={at:j.permission.at,version:'2027-01',choice:'allow'};
    if(body){
      if(!notice)return;
      const parts=notice.subject.split(' | ');

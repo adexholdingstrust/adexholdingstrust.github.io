@@ -26,12 +26,20 @@ test('Two approved accounts, separate reports, signed admin identity and instant
  const call=(b,admin=false,cookie='',auth=jwt,origin='https://adexholdings.com')=>investorPortal(new Request('https://adexholdings.com/api/'+(admin?'admin/investors':'investor'),{method:'POST',body:JSON.stringify(b),headers:{origin,cookie,'cf-access-jwt-assertion':auth,'content-type':'application/json'}}),env,ctx,admin);
  assert.equal((await call({action:'list'},true,'','')).status,403);
  assert.equal((await call({action:'list'},true,'',jwt,'https://invalid.example')).status,403);
+ const risk=new Map();
+ env.ACQUISITION_STORE={get:async k=>risk.get(k)||null,put:async(k,v)=>risk.set(k,JSON.parse(v))};
+ assert.equal((await call({action:'compliance'},true,'','')).status,403);
+ assert.equal((await call({action:'review',item:'rights',status:'reviewed'},true)).status,200);
+ assert.equal((await (await call({action:'compliance'},true)).json()).reviews.rights.status,'reviewed');
+ assert.equal((await call({action:'review',item:'other',status:'open'},true)).status,400);
+ assert.equal((await call({action:'compliance'})).status,401);
  const add=async title=>(await (await call({action:'add',title,details:'Sample'},true)).json()).id;
  const a=await add('A'),b=await add('B');
  const grant=async(email,id,active=true)=>assert.equal((await call({action:'access',email,active,ids:[id],expires:Date.now()+86400000,version:active?0:1},true)).status,200);
  await grant(email,a);await grant(second,b);
  const login=async email=>{
-  await call({action:'code',email});const r=await call({action:'verify',email,code:mail.get(email)});
+  await call({action:'code',email});assert.equal((await call({action:'verify',email,code:mail.get(email)})).status,400);
+  const r=await call({action:'verify',email,code:mail.get(email),agreement:'confidential-2027-01'});
   assert.equal(r.status,200);assert.match(r.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);return r.headers.get('set-cookie').split(';')[0]
  };
  const firstCookie=await login(email),secondCookie=await login(second);
