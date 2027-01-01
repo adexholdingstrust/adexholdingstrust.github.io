@@ -81,3 +81,27 @@ test('Interest and fee deductions, pauses, missing terms, short months and payof
   assert.equal(scheduledLoan({...loan,...patch},'2027-03-15').regular.length,0);
  assert.equal(scheduledLoan({...loan,paymentDay:31},'2027-02-15').nextDue,'2027-02-28');
 });
+
+test('zero balance payoff remains after reload without requiring a separate balance date',async()=>{
+ const db=new Map([['monitor:acquisition:v1',{'lancaster-ca-210':{payer:'seller'},'lancaster-ca-253':{payer:'seller'}}]]);
+ const kv={get:async k=>db.get(k),put:async(k,v)=>db.set(k,JSON.parse(v))};
+ const url='https://adexholdings.com/api/finance-api/financials?view=acquisition';
+ const id='elko-nv-10a-1',paidOn='2020-03-02';
+ const res=await acquisitionRequest(new Request(url,{method:'POST',headers:{Origin:'https://adexholdings.com','Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify({id,paidOn,principal:0,revision:'initial',deedOn:null,taxOn:null})}),kv);
+ assert.equal(res.status,200);
+ const loan=(await (await acquisitionRequest(new Request(url),kv)).json())[id];
+ assert.equal(loan.paidOn,paidOn);
+ assert.equal(loan.asOf,paidOn);
+ assert.equal(loan.nextDue,null);
+});
+test('fixed principal and second biweekly debit',async()=>{
+ const {scheduledLoan}=await import('./scheduled-loan.mjs');
+ const base={principal:1000,apr:12,monthly:60,asOf:'2029-12-31'};
+ const a=scheduledLoan({...base,fixedPrincipal:50},'2030-02-28');
+ assert.equal(a.principal,900);
+ assert.equal(a.regular[1].interest,950);
+ const b=scheduledLoan({...base,biweekly:30,anchor:'2030-01-01'},'2030-01-31');
+ assert.equal(b.regular.length,1);
+ assert.equal(b.regular[0].date,'2030-01-15');
+ assert.equal(b.nextDue,'2030-02-26');
+});

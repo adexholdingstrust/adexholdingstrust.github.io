@@ -112,7 +112,8 @@ export async function monthlyPrincipal(env,now,deliver){
   const estimated=payoffMonth({...p,target:null});
   const payoff=p.paidOn?'Paid off':balance===0?'Confirm payoff':p.paused?'Paused':estimated?monthName(estimated):p.target?'Target '+monthName(p.target):'Needs terms';
   const principal=!extra&&!regular&&(!p.nextDue&&!p.paused&&!p.paidOn&&balance!==0)?null:regular+extra;
-  return {name,currency,regular,extra,principal,balance,payoff};
+  const terms=p.paidOn?'':p.fixedPrincipal?'Fixed principal plus declining interest':p.biweekly?'Biweekly debits · monthly principal estimate':p.lender?'Escrow excluded from principal':'';
+  return {name,currency,regular,extra,principal,balance,payoff,terms};
  }));
  const title=monthName(month)+' · Loan summary';
  const lines=[title];
@@ -127,7 +128,7 @@ export async function monthlyPrincipal(env,now,deliver){
   lines.push('',total,detail);
   html+='<div style="background:#18313e;color:white;padding:14px;margin:18px 0 8px"><b>'+total+'</b><p style="margin:7px 0 0">'+detail+'</p></div><table width="100%" style="border-collapse:collapse;font:13px Arial;color:#18313e"><tr><th align="left">Property</th><th align="right">Principal</th><th align="right">Balance</th><th align="right">Payoff</th></tr>';
   for(const r of group){
-   const split=r.extra?'Scheduled '+money(r.regular)+' / Extra '+money(r.extra):'';
+   const split=[r.extra?'Scheduled '+money(r.regular)+' / Extra '+money(r.extra):'',r.terms].filter(Boolean).join(' · ');
    lines.push(r.name+' | Principal '+money(r.principal)+' | Balance '+money(r.balance)+' | '+r.payoff+(split?' | '+split:''));
    html+='<tr style="border-bottom:1px solid #dee5e9"><td style="padding:11px 3px">'+escape(r.name)+(split?'<br><small>'+split+'</small>':'')+'</td>'+[money(r.principal),money(r.balance),r.payoff].map(s=>'<td align="right" style="padding:8px 3px">'+s+'</td>').join('')+'</tr>';
   }

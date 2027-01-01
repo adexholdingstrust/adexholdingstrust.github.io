@@ -7,7 +7,14 @@ export function scheduledLoan(source,today){
   date.setUTCMonth(date.getUTCMonth()+n);
   return date.toISOString().slice(0,7);
  };
- const due=month=>month+'-'+String(Math.min(day,new Date(Date.parse(shift(month,1)+'-01T00:00:00Z')-86400000).getUTCDate())).padStart(2,'0');
+ const due=month=>{
+  if(p.biweekly&&p.anchor){
+   const anchor=Date.parse(p.anchor),start=Date.parse(month+'-01');
+   const interval=14*86400000;
+   return new Date(anchor+(Math.ceil((start-anchor)/interval)+1)*interval).toISOString().slice(0,10);
+  }
+  return month+'-'+String(Math.min(day,new Date(Date.parse(shift(month,1)+'-01T00:00:00Z')-86400000).getUTCDate())).padStart(2,'0');
+ };
  const net=Math.round(p.monthly*100)-Math.round((p.fee||0)*100);
  let balance=Math.round(p.principal*100);
  p.nextDue=null;
@@ -16,7 +23,7 @@ export function scheduledLoan(source,today){
  for(let i=0;i<1200&&balance>0;i++){
   const date=due(month);
   const interest=Math.round(balance*p.apr/1200);
-  const principal=Math.min(balance,net-interest);
+  const principal=Math.min(balance,p.fixedPrincipal?Math.round(p.fixedPrincipal*100):net-interest);
   if(principal<=0)break;
   if(date>today){p.nextDue=date;break;}
   balance-=principal;

@@ -110,7 +110,13 @@ let plans={};
 const sellerPays=(id,month)=>acquisitionIds.includes(id)&&(!plans[id]?.taxOn||monitorMonth(month)<plans[id].taxOn.slice(0,7));
 function adjustedRecord(id,record,month){
  const paid=plans[id]?.paidOn;
- if(paid&&monitorMonth(month)>paid.slice(0,7))return {...record,mortgage:0};
+ const plan=plans[id];
+ if(plan?.rentStart&&monitorMonth(month)>=plan.rentStart&&monitorMonth(month)<=plan.rentEnd)record={...record,rent:plan.annualRent/12};
+ if(paid&&monitorMonth(month)>=paid.slice(0,7))return {...record,mortgage:0};
+ if(!paid&&plan?.lender&&plan.monthly&&monitorMonth(month)>=plan.startMonth){
+  const installment=plan.fixedPrincipal?plan.fixedPrincipal+plan.principal*plan.apr/1200:plan.monthly;
+  return {...record,mortgage:installment-(plan.fee||0)};
+ }
  return plans[id]?.monthly!=null&&!Number(record.mortgage)?{...record,mortgage:plans[id].monthly}:record;
 }
 async function loadPlans(){
@@ -128,7 +134,7 @@ function payoffMonth(p){
  if(!p.asOf||!(p.principal>0)||p.apr==null||!(p.monthly>0))return null;
  const payment=p.monthly-(p.fee||0),r=p.apr/1200;
  if(payment<=p.principal*r)return null;
- const n=Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
+ const n=p.fixedPrincipal?Math.ceil(p.principal/p.fixedPrincipal):Math.ceil((r?-Math.log1p(-p.principal*r/payment)/Math.log1p(r):p.principal/payment)-1e-9);
  if(n<1||n>1200)return null;
  const date=new Date((p.nextMonth||p.asOf.slice(0,7))+'-01T12:00:00Z');
  date.setUTCMonth(date.getUTCMonth()+n-(p.nextMonth?1:0));
@@ -204,7 +210,25 @@ function renderAcquisitions(only){
   add('div',(regular.length&&!plan.paidOn?'Estimated balance':'Remaining balance')+(plan.asOf&&!plan.paidOn?' · '+plan.asOf:''),'margin-top:16px;font-size:12px;opacity:.8');
   add('div',plan.paidOn?format(0):plan.principal==null?'Not entered':(plan.approximate?'≈ ':'')+format(plan.principal),'font-size:22px;font-weight:700;margin:4px 0 12px');
   const metric=(label,value)=>{const r=add('div','','display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;padding:6px 0');const b=document.createElement('b');b.textContent=value;r.append(label,b)};
-  metric('Monthly payment',monthly==null?'Not entered':format(monthly));
+  if(plan.paidOn){
+   metric('Loan status','Paid off');
+  }else{
+   if(plan.lender)metric('Lender',plan.lender);
+   if(plan.biweekly)metric('Every two weeks',format(plan.biweekly));
+   metric(plan.fixedPrincipal?'Next estimated payment':plan.biweekly?'Two debits':'Monthly payment',monthly==null?'Not entered':format(plan.fixedPrincipal?Math.min(plan.fixedPrincipal,plan.principal)+plan.principal*plan.apr/1200:monthly));
+   if(plan.lender){
+    metric('Annual rate',plan.apr+'%');
+    if(plan.fee)metric('Escrow included',format(plan.fee));
+    if(plan.maturity)metric('Stated maturity',plan.maturity);
+    if(plan.fixedPrincipal)metric('Fixed principal',format(plan.fixedPrincipal));
+    if(plan.biweekly)add('small','Principal is estimated on the second scheduled debit each month. Additional debits are excluded pending confirmation.');
+   }
+  }
+  if(plan.annualRent){
+   metric(plan.rentStart?'Annual gross rent':'Proposed annual rent',format(plan.annualRent));
+   if(plan.rentStart)metric('Monthly rent equivalent',format(plan.annualRent/12));
+   if(plan.rentNote)add('p',plan.rentNote,'font-size:13px;line-height:1.5');
+  }
   if(plan.snowball&&!plan.paidOn){
    metric('Original financing',format(plan.original));
    metric('Tax included',format(plan.taxIncluded));
@@ -214,12 +238,12 @@ function renderAcquisitions(only){
   metric(plan.paidOn?'Paid off':plan.target?'Payoff target':'Estimated payoff',target?displayDate(target):plan.principal===0?'Confirm payoff':'Needs terms');
   const computed=payoffMonth({...plan,target:null});
   if(plan.target&&!plan.paidOn)metric('Estimated payoff',plan.principal===0?'Confirm payoff':computed?displayDate(computed):'Needs terms');
-  if(plan.paidOn)add('small','Paid off '+plan.paidOn);
+  if(plan.paidOn)add('small',(plan.confirmedOn===plan.paidOn?'Confirmed paid off as of ':'Paid off ')+plan.paidOn);
   if(!plan.paidOn){
    metric('Next deduction',plan.paused?'Paused':plan.principal===0?'Complete':plan.nextDue||'Check loan terms');
    if(plan.nextDue){
     const net=Math.round(plan.monthly*100)-Math.round((plan.fee||0)*100)-Math.round(Math.round(plan.principal*100)*plan.apr/1200);
-    metric('Projected principal',format(Math.min(plan.principal,net/100)));
+    metric('Projected principal',format(Math.min(plan.principal,plan.fixedPrincipal||net/100)));
    }
   }
   if(regular.length){
@@ -227,7 +251,7 @@ function renderAcquisitions(only){
    const label=document.createElement('summary');label.textContent='Scheduled estimates ('+regular.length+')';label.style.cursor='pointer';history.append(label);
    for(const r of [...regular].reverse()){
     const entry=document.createElement('p');
-    entry.textContent=r.date+' · Principal '+format(r.principal/100)+' · Interest '+format(r.interest/100)+' · Fee '+format(r.fee/100)+' · Balance '+format(r.balance/100);
+    entry.textContent=r.date+' · Principal '+format(r.principal/100)+' · Interest '+format(r.interest/100)+(plan.lender?' · Escrow ':' · Fee ')+format(r.fee/100)+' · Balance '+format(r.balance/100);
     history.append(entry);
    }
   }
@@ -242,15 +266,16 @@ function renderAcquisitions(only){
   for(const [key,label,type] of [['principal','Remaining balance','number'],['asOf','Balance as of','date'],['monthly','Loan payment incl. fee','number'],['fee','Monthly fees and included taxes','number'],['apr','Annual interest (%)','number'],['target','Payoff month override','month']]){
    const l=document.createElement('label'),input=document.createElement('input');
    l.style.cssText='display:block;margin:10px 0;font-size:13px';
+   if(plan.fixedPrincipal&&key==='monthly'){input.readOnly=true;l.title='Original installment. Actual interest declines monthly.'}
    input.type=type;input.value=plan[key]??'';input.style.cssText='display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #8093a566;border-radius:8px;color:inherit;background:transparent';
    if(type==='number'){input.min='0';input.step=key==='apr'?'0.0001':'0.01';if(key==='apr')input.max='100'}
    if(type==='date')input.max=today;
-   input.oninput=()=>dirty();l.append(label,input);edit.append(l);terms[key]={input,label,type};
+   input.oninput=()=>dirty();l.append(key==='monthly'&&plan.fixedPrincipal?'Initial installment':label,input);edit.append(l);terms[key]={input,label,type};
   }
   const pauseLabel=document.createElement('label'),pause=document.createElement('input');
   pause.type='checkbox';pause.checked=!!plan.paused;pause.style.cssText='width:18px;height:18px;margin-right:8px';
   pause.onchange=()=>dirty();pauseLabel.append(pause,'Pause monthly deductions');edit.append(pauseLabel);
-  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent='Exclude taxes and insurance. Enter 0 for interest-free loans. Payments are estimated on the 15th. Correct a missed payment with the actual balance and statement date. Resuming starts next month.';edit.append(hint);
+  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent=plan.biweekly?'Principal is estimated on the second scheduled debit each month.':plan.fixedPrincipal?'Fixed principal plus estimated interest on the outstanding balance.':'Enter the full payment and include escrow or other nonprincipal charges in the fees field. Scheduled estimates use day '+(plan.paymentDay||15)+' of each month. For an unknown payoff date, use the confirmation date.';edit.append(hint);
   const extras=plan.extras||[],active=extras.filter(e=>!e.reversedAt);
   if(active.length)metric('Extra principal recorded',format(active.reduce((sum,e)=>sum+e.cents,0)/100));
   const box=add('details','','margin-top:12px;border-top:1px solid #8093a544');
@@ -349,6 +374,7 @@ function renderAcquisitions(only){
     data[k]=!input.value?null:type==='number'?Number(input.value):input.value;
     if(data[k]!== (plan[k]??null))changes.push(label+' — '+(data[k]??'clear'));
    }
+   if(controls.paidOn.cb.checked&&data.principal===0&&!data.asOf)data.asOf=controls.paidOn.date.value;
    if(data.principal!==null&&!data.asOf){msg.textContent='Enter the balance date.';return}
    for(const [k,{cb,date,label}] of Object.entries(controls)){
     if(cb.checked&&(!date.value||!date.checkValidity())){msg.textContent='Enter a valid date through today for '+label+'.';return}
@@ -363,9 +389,9 @@ function renderAcquisitions(only){
    busy=true;save.disabled=true;msg.textContent='Saving…';
    try{
     const r=await fetch(milestoneUrl,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Adex-Action':'acquisition'},body:JSON.stringify(data)});
-    if(!r.ok)throw Error(r.status===409?'Reload to see a newer version.':'Save could not be confirmed. Reload and check the status.');
+    if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Save failed. Check your sign-in and retry.');
     const saved=await r.json();
-    if(!saved.revision)throw Error('Reload to verify the change.');
+    if(!saved.revision||saved.paidOn!==data.paidOn)throw Error('Reload to verify the change.');
     plans[id]=saved;
     renderAcquisitions(id);
     const updated=root.querySelector('[data-loan="'+id+'"]');

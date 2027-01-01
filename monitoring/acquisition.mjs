@@ -59,6 +59,7 @@ export async function acquisitionRequest(req,store){
   if(current.revision!==revision)return reply({error:'Record changed. Reload before saving.'},409);
   const loan={};
   for(const field of ['principal','monthly','fee','apr','asOf','target'])loan[field]=Object.hasOwn(input,field)?input[field]:current[field]??null;
+  if(paidOn&&loan.principal===0&&!loan.asOf)loan.asOf=paidOn;
   const amount=x=>x===null||Number.isFinite(x)&&x>=0&&x<=1e12&&Math.abs(x*100-Math.round(x*100))<0.001;
   if(![loan.principal,loan.monthly,loan.fee].every(amount)||loan.apr!==null&&(!Number.isFinite(loan.apr)||loan.apr<0||loan.apr>100)||!valid(loan.asOf)||loan.principal!==null&&!loan.asOf||loan.target!==null&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(loan.target))return reply({error:'Invalid loan terms'},422);
   const paymentDay=input.paymentDay??current.paymentDay??15;
@@ -70,5 +71,5 @@ export async function acquisitionRequest(req,store){
   const data={paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply(project({...current,...data}));
- }catch{return reply({error:'Acquisition storage unavailable'},503)}
+ }catch{return reply({error:'Storage unavailable. Changes were not saved. Retry later.'},503)}
 }

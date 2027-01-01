@@ -37,19 +37,23 @@ assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
 
-const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
-const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
-const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
-assert.ok(ns);
-const kv=async (key,method='GET',body,query='')=>{
- const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
- if(!r.ok){if(r.status===404&&method==='GET')return 'null';throw Error('Storage '+r.status)}
- return r.text();
-};
-const temp='monitor:setup:loans-v2';
-
-import {generateKeyPairSync} from 'node:crypto';
-const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
-console.log('Setup public key',publicKey.export({type:'spki',format:'der'}).toString('base64'));
-console.log('runtime checks',src.includes('paymentDay'),src.includes('paidOn'),src.includes('scheduledLoan'));
+import {acquisitionRequest} from './acquisition.mjs';
+import {scheduledLoan} from './scheduled-loan.mjs';
+import {spawnSync} from 'node:child_process';
+const start=src.lastIndexOf('function scheduledLoan(');
+assert.ok(start>0&&src.slice(start).includes('async function acquisitionRequest('));
+const code=src.slice(0,start)+scheduledLoan.toString()+'\n'+acquisitionRequest.toString()+'\n';
+assert.equal(spawnSync(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Update scheduled loan calculations and payoff confirmation'}}));
+form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
+const v=await api('/versions',form);
+await new Promise(r=>setTimeout(r,5000));
+const details=await api('/versions/'+v.id);
+const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
+assert.equal(names(details.resources.bindings),names(settings.bindings));
+assert.equal(await current(),previous);
+if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
+await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
+assert.equal(await current(),v.id);
+console.log('Verified projection',hash(code));
