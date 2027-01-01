@@ -55,6 +55,7 @@ with sync_playwright() as pw:
    if u.hostname!='adexholdings.com':continue
    path=u.path.lstrip('/') or 'index.html'
    if path not in ('privacy.html','contact.html','careers-vendors.html','tenant-faq.html','tenant-portal.html'):continue
+   if path==name and u.fragment and t.evaluate("id=>!!document.getElementById(id)",u.fragment):continue
    if not Path(path).is_file() or (u.fragment and not re.search(r"""id=["']"""+re.escape(u.fragment)+r"""["']""",Path(path).read_text())):issue('links',name+' broken internal notice or contact link')
   if t.locator('.rent').count():issue('claims',name+' verify advertised rent and fees')
   if page=='privacy.html':
