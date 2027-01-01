@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   preview:
-    if: github.run_attempt == 1 && github.event.before == '88bfebde9e5fc66b496a91881757909c2e45fdf7'
+    if: github.run_attempt == 1 && github.event.before == '8ca038b87440dffcfaadb28a262544239429c875'
     environment: github-pages
     runs-on: ubuntu-latest
     steps:
@@ -18,7 +18,6 @@ jobs:
       - name: Preview to owner only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          BREVO: ${{ secrets.ADEX_MONITOR_BREVO_API_KEY || secrets.BREVO_API_KEY }}
         run: |
           node --input-type=module <<'EOF'
           import {HOA_ALERT_RECIPIENTS} from './monitoring/hoa-rules.js';
@@ -43,7 +42,8 @@ jobs:
           const email=HOA_ALERT_RECIPIENTS.find(e=>e.endsWith('@gmail.com'));
           assert.ok(email);
           const note='TEST ONLY · Current estimates as of '+now.toLocaleDateString('en-US',{timeZone:'America/Los_Angeles'})+' Pacific. Partial reporting period. Scheduled delivery unchanged.';
-          const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':process.env.BREVO,'content-type':'application/json'},body:JSON.stringify({sender:{email:'sitealert@adexholdings.com',name:'Adex Property Monitoring'},to:[{email}],subject:'[TEST] '+msg.subject,textContent:note+'\n'+msg.text,htmlContent:'<p style="text-align:center;font:14px Arial;color:#18313e">'+note+'</p>'+msg.html})});
-          console.log('Provider status',res.status);
-          if(!res.ok)process.exit(1);
+          import {publicEncrypt,randomBytes,createCipheriv} from 'node:crypto';
+          const key=randomBytes(32),iv=randomBytes(12),enc=createCipheriv('aes-256-gcm',key,iv);
+          const sealed=Buffer.concat([publicEncrypt({key:"-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA0M0uwIfWxbXN19zDFgYm\noPt6v9USsEdTwFHapkFSVM4Zof2iOdW/T0EMLRjxKi50dvFBoGCCd4eU+xXW9iti\n4OxC5k3aJIuezyrPyH7vCNI+XHm7nRs7D1sepnsFJv49sGlSdyTfqzC+w3S0O8pN\nn9anbolwL/Fke4kYOfzwKGl0ILcd64BI5c/qFdu6p0+GV/491HYG2JYK4serSTAf\nP5KlunX+FHmls8icXcQXjMVJi3dEFL9JpaFO+LjQhbtqVmMcEyp5zlOuqAgYbaOM\nXl+rds2Xq3LnS97kWhv1a0zNY6ZHiPNvqItF4BvWGbH9bORBfHXWNFZbin1qFxNJ\naCr9sVQwZkmS7mx903KyLXYdbrxLvfBtZRx/+/RdIpcfymQxifs+HG+iKof2qxjI\nVOeTUXL5U8looiHYehmr5Rg3pgHJuxVcnUSnd7tUUzhA8/lMsszc6WxpB0dCV0Zt\n/dL1RwLuTmRngeZX3xQV4ynowdCbBVn41aKGspU4xSLxAgMBAAE=\n-----END PUBLIC KEY-----\n",oaepHash:'sha256'},key),iv,enc.update(JSON.stringify([msg.subject,note,msg.html])),enc.final(),enc.getAuthTag()]);
+          for(const part of sealed.toString('base64').match(/.{1,900}/g))console.log('SEALED',part);
           EOF
