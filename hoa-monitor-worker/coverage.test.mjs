@@ -72,3 +72,17 @@ test('owner preview highlights missing inputs without consuming scheduled delive
   assert.match(body,/stale or missing/);
  }
 });
+
+test('biweekly support is separate from rent and counts calendar deposits',()=>{
+ const src={netCents:1000,anchor:'2030-02-01',name:'Teaching'};
+ const p={[id]:{...loan,principal:500,portfolioIncome:src}};
+ const s=calc(p);
+ assert.equal(s.net,-1200);
+ assert.equal(s.support.net,800);
+ assert.equal(s.support.first,'2030-02');
+ assert.equal(s.support.average,2167);
+ assert.equal(s.support.triple,'2030-03');
+ assert.equal(adexCoverage(p,input,'2030-02-15','USD').support.amount,3000);
+ assert.ok(adexCoverageLines(s,'USD').join(' ').includes('Teaching'));
+ assert.equal(calc({'lagos-demo':p[id]},{'lagos-demo':{rent:5}},'NGN').support,null);
+});

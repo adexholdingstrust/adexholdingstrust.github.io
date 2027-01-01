@@ -186,13 +186,15 @@ export async function monthlyPrincipal(env,now,deliver,preview=false){
    const result=globalThis.adexCoverage(projected,fresh?snapshot.inputs:{},date,unit);
    if(!result||result.unavailable)alerts.push(unit+' · Coverage unavailable. Check rent and payment details.');
    else{
-    if(result.net<0)alerts.unshift(unit+' · Plan for a '+cash(-result.net,unit)+' funding gap in '+monthName(result.month)+'. Rent covers '+(100*result.ratio).toFixed(1)+'% of planned costs, including extra land payments where applicable.');
+    if(result.support?.net<0)alerts.unshift('After '+result.support.paydays.length+' expected checks, plan for a '+cash(-result.support.net,unit)+' gap in '+monthName(result.month)+'. This assumes rent arrives on time.');
+    else if(result.support&&result.net<0)alerts.unshift('Rent alone falls short by '+cash(-result.net,unit)+'. Expected supplemental pay covers this gap.');
+    else if(result.net<0)alerts.unshift(unit+' · Plan for a '+cash(-result.net,unit)+' funding gap in '+monthName(result.month)+'. Rent covers '+(100*result.ratio).toFixed(1)+'% of planned costs, including extra land payments where applicable.');
     if(result.incomplete)alerts.push(unit+' · '+result.incomplete+' properties have missing cost fields. Check reserves, taxes and recurring expenses.');
    }
    sections.push(unit+' · Rental coverage',...globalThis.adexCoverageLines(result,unit));
   }
   lines.push('','Financial independence',...sections);
-  coverage.push(panel('Financial independence',sections.map(v=>v.endsWith('Rental coverage')?'<h3 style="background:#e4f0ee;padding:10px;font-size:16px">'+escape(v)+'</h3>':para(v)).join('')));
+  coverage.push(panel('Financial independence',sections.map(v=>v.endsWith('Rental coverage')||v==='With supplemental income'?'<h3 style="background:#e4f0ee;padding:10px;font-size:16px">'+escape(v)+'</h3>':para(v)).join('')));
  }catch{
   alerts.push('Forecast unavailable. Check Finance before using the estimates.');lines.push('Financial independence forecast unavailable.');
   html+='<p>Financial independence forecast unavailable.</p>';

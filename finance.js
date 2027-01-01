@@ -265,7 +265,7 @@ function renderWealth(){
   const result=adexCoverage(plans,budget,now,unit);
   const lines=adexCoverageLines(result,unit);
   lines.forEach((line,i)=>{
-   const item=document.createElement(i===0?'strong':i===lines.length-1?'small':'p');
+   const item=document.createElement(line==='With supplemental income'?'h3':i===0?'strong':i===lines.length-1?'small':'p');
    item.textContent=line;
    section.append(item);
    if(i===1&&result?.ratio!=null){
