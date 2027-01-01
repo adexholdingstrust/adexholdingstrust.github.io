@@ -87,21 +87,30 @@ for(const [id,value,year] of countyRows){
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
 
-import './snowball.js';
-import './coverage.js';
-import {scheduledLoan} from './scheduled-loan.mjs';
-const snapshot=JSON.parse(await kv('monitor:coverage:v1'));
-const local=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());
-const livePlans={};
-const config=JSON.parse(await kv('monitor:acquisition:v1'));
-for(const id of Object.keys(accounts)){
- const state=JSON.parse(await kv('monitor:milestones:'+id));
- livePlans[id]=scheduledLoan({...config[id],...accounts[id],...state},local);
-}
-import {publicEncrypt,createPublicKey} from 'node:crypto';
-const outputKey=createPublicKey({key:Buffer.from('MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuJMnBrW+ehSDYLkNd7QCKbCgPhLtXxgCb54ePWmKEDOxYaBP0LQ41xu6sROoTrMK0Utq6SPsXtWX5FqzgnPXUz4qOjLwQBa/NNDepApykHQ3+c1K8gzmgh22UXSrOwAjwjdXnYTvaQ/otKPr0xOxlfnBMEXs18riJKbtJPdBoCGJoZhPmuFDQ2jez0MqNaI+IfSIPn9GcCmpvNbYxSY4xd2lEhDqtt6oY2i6Fkntkp9auEwd5VDa/z8SxudHqdtXFPIQU8rnoqzVtAnY3AEIK4vyMyygIY04jVQTeIT5TW/1V5cmKRdu7S7QdX6PYtMeotXJR/w0W/era2h7x5tZq4D+aKCeXbrmpW/5atNeXLyDIuhSZAwFgs44FGVqSjv3SatzedXN1TpzBOrj8nsKXjQFGwCvyzgQKz4WkCgFnW566gSs+QQT28QidQrGItmVT5a/lgO6XDiG1CzGb6PemeDnqbzwRFL9LS9J8E/9e6bCWclINghRhxTbr4liH3tlAgMBAAE=','base64'),type:'spki',format:'der'});
-for(const unit of ['USD','NGN']){
- const result=globalThis.adexCoverage(livePlans,snapshot.inputs,local,unit);
- console.log('SealedBudget',publicEncrypt({key:outputKey,oaepHash:'sha256'},Buffer.from(JSON.stringify(result))).toString('base64'));
- console.log('Coverage',unit,result?.unavailable?'incomplete':Number.isFinite(result?.net)?'calculated':'missing',result?.missing||0,result?.blocked||false);
-}
+import {spawnSync as checkSyntax} from 'node:child_process';
+import {expenseInputs,syncCoverage} from './coverage-sync.mjs';
+import {acquisitionRequest} from './acquisition.mjs';
+const start=src.lastIndexOf('async function acquisitionRequest(');
+const end=src.indexOf('async function expenseInputs(',start);
+assert.ok(start>0&&end>start&&src.slice(start,end).trim().endsWith('}'));
+const code=src.slice(0,start)+acquisitionRequest.toString()+'\n'+src.slice(end);
+assert.equal(checkSyntax(process.execPath,['--input-type=module','--check'],{input:code}).status,0);
+const form=new FormData();
+form.set('metadata',JSON.stringify({main_module:'worker.js',compatibility_date:settings.compatibility_date,compatibility_flags:settings.compatibility_flags,bindings:settings.bindings.map(({name})=>({type:'inherit',name})),annotations:{'workers/message':'Allow per-property recurring cost reserves'}}));
+form.set('worker.js',new Blob([code],{type:'application/javascript+module'}),'worker.js');
+const v=await api('/versions',form);
+await new Promise(r=>setTimeout(r,5000));
+const details=await api('/versions/'+v.id);
+const names=bs=>bs.map(b=>b.name+':'+b.type).sort().join(',');
+assert.equal(names(details.resources.bindings),names(settings.bindings));
+assert.equal(await current(),previous);
+if(![pin,hash(code)].includes(hash(await api(''))))throw Error('Source changed');
+await api('/deployments',{strategy:'percentage',versions:[{version_id:v.id,percentage:100}]});
+assert.equal(await current(),v.id);
+console.log('Verified projection',hash(code));
+
+const [property,otherMonthly]=unpack('FxZh6sQnUkC4J6C2wCesfcYrrYlcHtfskrVMNlsxV/vhdETsJJBhkVOzv1zktrtx79AbXwDqsR08h4DpftREn7xt8+cDE5/PA9LJ6vkKPBQqpJBFWfWXw/shP/+UOhcqJMVbPLtmBbxCb11Hz9xbr6f48nDjX7WiPLmy6tI6kEXgVE6NkjUi6o6m6v5KmyIxAZT6yEuwtdI0GdSBzYmF42/hyY9rGqEVQ3MSTslh7nmCKG1mekk6bdSKEBQIIAZP4NIHdaoeOQdok5Di9Qn2OfZYApETHGx626lSxbJAxRuv9N6+wUl3eW/UvkXUaZ44QVpdCSCu641oVcjGMfPyYJ75v0qTFTg9svFRrc1H7yfJzk191GkL2tNT1BHsRa94yC2QDIbwPu8xXHfWFXZMz8nJ8iZcGr/+Wm3olq1u1sEL54e++PWUsz6IWqnLlDe3+71J1zrYsDFjpVvIuQD4Dh8Oe+9rKxJsQmX6mv5C0YoTmpm5Nd45lfELmTmUgq6u');
+const k='monitor:milestones:'+property;
+const state=JSON.parse(await kv(k));
+if(state&&state.otherMonthly==null)await verifiedWrite(k,{...state,otherMonthly,revision:globalThis.crypto.randomUUID()});
+console.log('Coverage costs verified');

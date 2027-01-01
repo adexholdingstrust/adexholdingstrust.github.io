@@ -75,7 +75,9 @@ export async function acquisitionRequest(req,store){
   const manualValue=input.manualValue===undefined?current.manualValue??null:input.manualValue;
   const valueDate=input.valueDate===undefined?current.valueDate??null:input.valueDate;
   if(!amount(manualValue)||manualValue===0||!valid(valueDate)||(manualValue===null)!==(valueDate===null))return reply({error:'Enter a positive market value and its date, or clear both.'},422);
-  const data={manualValue,valueDate,holder,paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
+  const otherMonthly=input.otherMonthly===undefined?current.otherMonthly??null:input.otherMonthly;
+  if(!amount(otherMonthly))return reply({error:'Use a nonnegative monthly expense.'},422);
+  const data={otherMonthly,manualValue,valueDate,holder,paymentDay,paused,nextMonth,regular:current.regular||[],extras:current.extras||[],approximate:current.approximate===true&&current.principal===loan.principal,...loan,paidOn,deedOn,taxOn,payer:taxOn||!seller?'owner':'seller',revision:crypto.randomUUID(),updatedAt:new Date().toISOString()};
   await store.put(key(id),JSON.stringify(data));
   return reply(project({...current,...data}));
  }catch{return reply({error:'Storage unavailable. Changes were not saved. Retry later.'},503)}
