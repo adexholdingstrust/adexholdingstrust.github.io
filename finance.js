@@ -174,21 +174,19 @@ function renderSnowball(){
  input.oninput=select.onchange=draw;
  (root.querySelector('button').onclick=()=>{input.value=initial.extra/100;select.value='';draw();})();
 }
-function compareInstallments(p,half){
- let balance=Math.round(p.principal*100);
- const pi=Math.round(p.monthly*100)-Math.round((p.fee||0)*100);
- if(!p.nextMonth||p.paused||!balance||pi<=balance*p.apr/1200)return null;
- const date=new Date(p.nextMonth+'-01T12:00:00Z');
- for(let i=1;i<=1200;i++){
-  balance+=Math.round(balance*p.apr/1200)-pi;
-  if(i%6===0)balance-=Math.round(half*100);
-  if(balance<=0)return {months:i,end:date.toISOString().slice(0,7)};
-  date.setUTCMonth(date.getUTCMonth()+1);
- }
- return null;
-}
+
 function renderAcquisitions(only){
  renderSnowball();
+ const summary=document.getElementById('biweeklySummary');
+ if(summary){
+  const loans=Object.values(plans).map(p=>globalThis.adexInterestSavings?.(p)).filter(Boolean);
+  summary.hidden=!loans.length;
+  if(loans.length){
+   const total=loans.reduce((sum,l)=>sum+l.saved,0);
+   summary.querySelector('strong').textContent=(total/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+   summary.querySelector('small').textContent=loans.length+' active mortgages · Remaining interest compared with monthly payments. Assumes two additional half-payments go to principal each year, six months apart. Actual savings depend on lender posting.';
+  }
+ }
  const catalog=[{"id":"co-townhouse","name":"Aurora Hoye Drive Colorado Townhouse","currency":"USD","group":"Rental"},{"id":"co-condo","name":"Aurora Oxford Place Colorado Condo","currency":"USD","group":"Rental"},{"id":"ca-sfh-fallbrook","name":"Fallbrook Single-Family Home","currency":"USD","group":"Rental"},{"id":"lagos-sterling-greenbay-apt7","name":"Sterling Cooperative Estate – Apartment 7","currency":"NGN","group":"Rental"},{"id":"lagos-ibudo-wura-house63","name":"Ibudo Wura – House 63","currency":"NGN","group":"Rental"},{"id":"pahrump-nv-232","name":"Pahrump, Nevada","currency":"USD","group":"Land"},{"id":"apache-az-464","name":"Apache County, Arizona (Arizona Park Estates Unit IV)","currency":"USD","group":"Land"},{"id":"navajo-az-10","name":"Navajo County, Arizona","currency":"USD","group":"Land"},{"id":"elko-nv-10a-1","name":"Elko County, Nevada (Parcel 007-12Q-011)","currency":"USD","group":"Land"},{"id":"elko-nv-10a-2","name":"Elko County, Nevada (Parcel 010-81H-024)","currency":"USD","group":"Land"},{"id":"iron-ut-113","name":"Garden Valley Ranchos Lot 1883 Unit 5, Beryl, UT 84714","currency":"USD","group":"Land"},{"id":"modena-ut-112","name":"Lot 3872 Garden Valley Ranchos #Unit 5, Modena, UT 84753 - Garden Valley Ranchos","currency":"USD","group":"Land"},{"id":"lancaster-ca-253","name":"Lancaster, CA (Parcel 3344-011-068)","currency":"USD","group":"Land"},{"id":"lancaster-ca-210","name":"Lancaster, CA (Parcel 3322-023-014)","currency":"USD","group":"Land"},{"id":"valencia-nm-rge-1","name":"Valencia County, NM (Rio Grande Estates)","currency":"USD","group":"Land"},{"id":"valencia-nm-rancho-215","name":"Valencia County, NM (Rancho Rio Grande)","currency":"USD","group":"Land"}];
  const metadata=[...(window.ADEX_DATA?.rentals||[]),...(window.ADEX_DATA?.lands||[])];
  const inventory=catalog.map(p=>({...p,...metadata.find(q=>q.id===p.id)}));
@@ -239,14 +237,16 @@ function renderAcquisitions(only){
      metric('Fixed principal',format(plan.fixedPrincipal));
      add('small','Verify current principal against the bank statement if the projection differs from maturity.');
     }
-    if(plan.biweekly||plan.semiMonthly){
-     const base=compareInstallments(plan,0),fast=compareInstallments(plan,plan.biweekly||plan.semiMonthly);
-     if(base&&fast){
-      metric('Regular payoff',displayDate(base.end));
-      metric('With two extra halves per year',displayDate(fast.end));
-      metric('Potential time saved',(base.months-fast.months)+' months');
-      add('small',(plan.semiMonthly?'Twice monthly gives 24 debits a year. ':'Only two debits per month count toward the estimated balance. ')+'The faster estimate assumes an extra half-payment goes to principal every six months.');
-     }
+    const savings=globalThis.adexInterestSavings?.(plan);
+    if(savings){
+     const {base,fast,saved,months}=savings;
+     metric('Monthly payoff',displayDate(base.end));
+     metric('Biweekly payoff',displayDate(fast.end));
+     metric('Time saved',months+' months');
+     metric('Monthly plan interest',format(base.interest/100));
+     metric('Biweekly plan interest',format(fast.interest/100));
+     metric('Estimated interest saved',format(saved/100));
+     add('small','Forecast only. Extra debits are excluded from the balance until recorded as principal.');
     }
     if(plan.scheduleStart){
      metric('Original loan',format(plan.original));
@@ -305,7 +305,7 @@ function renderAcquisitions(only){
   const pauseLabel=document.createElement('label'),pause=document.createElement('input');
   pause.type='checkbox';pause.checked=!!plan.paused;pause.style.cssText='width:18px;height:18px;margin-right:8px';
   pause.onchange=()=>dirty();pauseLabel.append(pause,'Pause monthly deductions');edit.append(pauseLabel);
-  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent=plan.biweekly?'Principal is estimated on the second scheduled debit each month.':plan.fixedPrincipal?'Fixed principal plus estimated interest on the outstanding balance.':'Enter the full payment and include escrow or other nonprincipal charges in the fees field. Scheduled estimates use day '+(plan.paymentDay||15)+' of each month. For an unknown payoff date, use the confirmation date.';edit.append(hint);
+  const hint=document.createElement('p');hint.style.fontSize='13px';hint.textContent=plan.biweekly&&plan.anchor?'Principal is estimated on the second scheduled debit each month.':plan.fixedPrincipal?'Fixed principal plus estimated interest on the outstanding balance.':'Enter the full payment and include escrow or other nonprincipal charges in the fees field. Scheduled estimates use day '+(plan.paymentDay||15)+' of each month. For an unknown payoff date, use the confirmation date.';edit.append(hint);
   const extras=plan.extras||[],active=extras.filter(e=>!e.reversedAt);
   if(active.length)metric('Extra principal recorded',format(active.reduce((sum,e)=>sum+e.cents,0)/100));
   const box=add('details','','margin-top:12px;border-top:1px solid #8093a544');

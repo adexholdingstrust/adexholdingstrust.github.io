@@ -1,3 +1,4 @@
+import '../monitoring/interest.js';
 import '../monitoring/snowball.js';
 import {scheduledLoan} from '../monitoring/scheduled-loan.mjs';
 import {payoffMonth} from './lancaster.js';
@@ -133,6 +134,19 @@ export async function monthlyPrincipal(env,now,deliver){
    html+='<tr style="border-bottom:1px solid #dee5e9"><td style="padding:11px 3px">'+escape(r.name)+(split?'<br><small>'+split+'</small>':'')+'</td>'+[money(r.principal),money(r.balance),r.payoff].map(s=>'<td align="right" style="padding:8px 3px">'+s+'</td>').join('')+'</tr>';
   }
   html+='</table>';
+ }
+ const comparisons=properties.flatMap(([id,name,currency])=>{
+  const s=currency==='USD'&&globalThis.adexInterestSavings(projected[id]);
+  return s?[{name,...s}]:[];
+ });
+ if(comparisons.length){
+  const usd=v=>cash(v,'USD');
+  const title='Biweekly mortgages · Estimated future interest savings';
+  const total='Combined savings '+usd(comparisons.reduce((sum,s)=>sum+s.saved,0));
+  const details=comparisons.map(({name,base,fast,saved,months})=>name+' · '+usd(saved)+' saved · '+months+' months earlier\nMonthly plan '+usd(base.interest)+' interest through '+monthName(base.end)+' · Biweekly plan '+usd(fast.interest)+' through '+monthName(fast.end));
+  const assumption='From current estimated balances, assuming two extra half-payments applied to principal six months apart each year. Actual posting may vary. Extra payments are excluded from balances until recorded.';
+  lines.push('',title,total,...details,assumption);
+  html+='<div style="border-top:3px solid #b29156;margin:20px 0;padding:14px;background:#f3f7f6"><b>'+title+'</b><h2>'+total+'</h2>'+details.map(d=>'<p>'+escape(d).replace('\n','<br>')+'</p>').join('')+'<small>'+assumption+'</small></div>';
  }
  const plan=globalThis.adexSnowball(projected,date);
  if(plan){
