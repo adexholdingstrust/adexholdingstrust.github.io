@@ -148,10 +148,10 @@ def smoke(origin, secret, notifications_enabled=False):
     print(json.dumps({'privateFinanceExport':'verified','records':len(feed['records']),'fresh':sum(r.get('fresh') is True for r in feed['records']),'unauthenticatedFinanceHttpStatus':denied}),flush=True)
 
 
-def verify_runtime_email(origin, secret, preview=False):
+def verify_runtime_email(origin, secret):
     stamp = str(int(time.time()))
-    test_id = 'monthly-preview-supplement' if preview else 'monitor-email-' + time.strftime('%Y-%m-%d', time.gmtime())
-    body = json.dumps({'testId':test_id,'preview':True} if preview else {'testId': test_id}, separators=(',', ':')).encode()
+    test_id = 'monitor-email-' + time.strftime('%Y-%m-%d', time.gmtime())
+    body = json.dumps({'testId': test_id}, separators=(',', ':')).encode()
     signature = hmac.new(secret.encode(), stamp.encode() + b'.' + body, hashlib.sha256).hexdigest()
     req = Request(origin + '/test-email', data=body, method='POST', headers={
         'Content-Type': 'application/json', 'User-Agent': 'AdexPropertyMonitor/2.0 (+https://adexholdings.com)',
@@ -215,8 +215,6 @@ def main():
         # A county outage must not suppress unrelated HOA checks or deployment verification.
         if brevo:
             verify_runtime_email(origin, secret)
-            time.sleep(25)
-            verify_runtime_email(origin, secret, True)
         summary = '\n'.join(['## Isolated monitoring deployment', '- Worker: ' + WORKER,
                              '- Origin: ' + origin, '- Namespace: ' + namespace_id,
                              '- Health/authentication checks: passed',

@@ -38,7 +38,7 @@ async function deliver(env,key,message,now,acceptance=false) {
   // KV deduplication is best effort; overlapping invocations can still race.
   await env.HOA_MONITOR_KV.put(storageKey,record('pending'));
   try {
-    const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'api-key':env.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{email:env.HOA_SENDER_EMAIL||env.EMAIL_FROM,name:'Adex Property Monitoring'},to:(key.startsWith('owner-preview:supplement:')?HOA_ALERT_RECIPIENTS.filter(e=>e.endsWith('@gmail.com')):HOA_ALERT_RECIPIENTS).map(email=>({email})),subject:message.subject,textContent:message.text,htmlContent:message.html})});
+    const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'api-key':env.BREVO_API_KEY,'content-type':'application/json'},body:JSON.stringify({sender:{email:env.HOA_SENDER_EMAIL||env.EMAIL_FROM,name:'Adex Property Monitoring'},to:HOA_ALERT_RECIPIENTS.map(email=>({email})),subject:message.subject,textContent:message.text,htmlContent:message.html})});
     if(!res.ok) {
       let reason='provider_rejected';
       try {
@@ -212,17 +212,9 @@ export default {
     if(!await authorized(request,body,env.HOA_INGEST_SECRET))return reply({error:'Unauthorized'},401);
     if(path==='/test-email') {
       let input;try{input=JSON.parse(body);}catch{return reply({error:'Invalid JSON'},400);}
-      if(!input || (Object.keys(input).length!==1&&!(input.preview===true&&input.testId==='monthly-preview-supplement')) || typeof input.testId!=='string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.testId))return reply({error:'Invalid test ID'},400);
+      if(!input || Object.keys(input).length!==1 || typeof input.testId!=='string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(input.testId))return reply({error:'Invalid test ID'},400);
       if(!env.BREVO_API_KEY || !(env.HOA_SENDER_EMAIL||env.EMAIL_FROM))return reply({error:'Email configuration missing'},503);
       try {
-        if(input.preview===true&&input.testId==='monthly-preview-supplement'){
-          const now=new Date();
-          const delivery=await monthlyPrincipal(env,now,(e,k,msg,d)=>{
-            if(!msg.html.includes('With supplemental income')||!msg.html.includes('First sustained coverage with pay'))throw Error('Missing forecast');
-            return deliver(e,'owner-preview:supplement:'+localDate(d,'America/Los_Angeles'),msg,d,true);
-          },true);
-          return reply({ok:true,delivery});
-        }
         const delivery=await deliver(env,'acceptance:'+input.testId,{subject:'Adex property monitoring: test notification',text:'This is a test of Adex Holdings HOA and property tax monitoring email delivery from the Cloudflare monitoring Worker. No payment was made or requested. Monitoring coverage and payment status must be verified separately.'},new Date(),true);
         return reply({ok:true,delivery,notificationsEnabled:env.NOTIFICATIONS_ENABLED==='true'});
       }catch(error){return reply({ok:false,error:'Email delivery failed',reason:error.reason||'delivery_failed'},502);}
