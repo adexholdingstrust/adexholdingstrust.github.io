@@ -48,6 +48,8 @@ const kv=async (key,method='GET',body,query='')=>{
 };
 const temp='monitor:setup:snowball-v1';
 
+// Use a short-lived import key.
+
 import {generateKeyPairSync} from 'node:crypto';
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
 await kv(temp,'PUT',privateKey.export({type:'pkcs8',format:'pem'}),'?expiration_ttl=1800');
