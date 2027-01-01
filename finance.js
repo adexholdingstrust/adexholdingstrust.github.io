@@ -113,9 +113,12 @@ function adjustedRecord(id,record,month){
  const plan=plans[id];
  if(plan?.rentStart&&monitorMonth(month)>=plan.rentStart&&monitorMonth(month)<=plan.rentEnd)record={...record,rent:plan.annualRent/12};
  if(paid&&monitorMonth(month)>=paid.slice(0,7))return {...record,mortgage:0};
- if(!paid&&plan?.lender&&plan.monthly&&monitorMonth(month)>=plan.startMonth){
+ if(!paid&&plan?.monthly&&(!plan.startMonth||monitorMonth(month)>=plan.startMonth)){
   const installment=plan.fixedPrincipal?plan.fixedPrincipal+plan.principal*plan.apr/1200:plan.monthly;
-  return {...record,mortgage:installment-(plan.fee||0)};
+  const escrow=/^(ca-|co-)/.test(id)?Number(plan.fee||0):0;
+  const included=Number(plan.taxIncluded||0);
+  const debit=Number(plan.biweekly||0);
+  return {...record,mortgage:debit?debit*26/12:installment,escrow,included,debit};
  }
  return plans[id]?.monthly!=null&&!Number(record.mortgage)?{...record,mortgage:plans[id].monthly}:record;
 }
@@ -230,7 +233,7 @@ function renderWealth(){
   const home=id.startsWith('co-')||id.startsWith('ca-')||id.startsWith('lagos-');
   const record=FINANCIALS[id]||{};
   const rent=unit==='NGN'?(p.rentStart<=month&&p.rentEnd>=month?p.annualRent/12:null):record.rent==null?null:num(record.rent);
-  const service=!debt?0:p.fixedPrincipal?Math.min(debt,p.fixedPrincipal)+debt*p.apr/1200:p.monthly;
+  const service=!debt?0:p.fixedPrincipal?Math.min(debt,p.fixedPrincipal)+debt*p.apr/1200:p.biweekly?p.biweekly*26/12:p.monthly;
   return {id,p,val,debt,home,rent,service};
  });
  const target=document.getElementById('wealthMetrics'),rows=document.getElementById('wealthRows'),forecast=document.getElementById('wealthForecast');
@@ -242,7 +245,7 @@ function renderWealth(){
  const tile=(name,n,sub)=>'<div class="tile"><small>'+name+'</small><strong>'+n+'</strong><small>'+sub+'</small></div>';
  const income=list.filter(r=>r.home&&r.rent!=null&&r.debt!=null&&r.service!=null),rent=sum(income,r=>r.rent),service=sum(income,r=>r.service||0);
  target.innerHTML='<div class="tiles">'+tile('Market estimates',fmt(known.length?total:null),known.length+' of '+list.length+' valued')+tile('Estimated equity',fmt(known.length?total-borrowed:null),'Valued properties only')+tile('Loan to value',total?(100*borrowed/total).toFixed(1)+'%':'—','Valued properties only')+tile('All known debt',fmt(sum(list,r=>r.debt||0)),list.filter(r=>r.debt===0).length+' debt-free · '+list.filter(r=>r.debt==null).length+' unknown')+'</div>'+
- '<div class="wline"><h3>Rental cash flow</h3><small>'+income.length+' of '+list.filter(r=>r.home).length+' rentals with rent figures</small></div><div class="tiles">'+tile('Monthly gross rent',fmt(income.length?rent:null),'Annual leases spread over 12 months')+tile('After scheduled payments',fmt(income.length?rent-service:null),'Monthly · includes loan escrow')+tile('Annualized remainder',fmt(income.length?(rent-service)*12:null),'At current rent and payment rates')+tile('After payoff',fmt(income.length?rent:null),'Monthly gross at current rent')+'</div><p><small>Before separate taxes, insurance, HOA, management, vacancies and maintenance. Excludes land payments. These figures are not net income.</small></p>';
+ '<div class="wline"><h3>Rental cash flow</h3><small>'+income.length+' of '+list.filter(r=>r.home).length+' rentals with rent figures</small></div><div class="tiles">'+tile('Monthly gross rent',fmt(income.length?rent:null),'Annual leases spread over 12 months')+tile('After scheduled payments',fmt(income.length?rent-service:null),'Includes escrow · biweekly debits averaged over 12 months')+tile('Annualized remainder',fmt(income.length?(rent-service)*12:null),'At current rent and payment rates')+tile('After payoff',fmt(income.length?rent:null),'Monthly gross at current rent')+'</div><p><small>Before separate taxes, insurance, HOA, management, vacancies and maintenance. Excludes land payments. These figures are not net income.</small></p>';
  const budget={};
  for(const {id,p,home} of list){
   const r=FINANCIALS[id]||{};
@@ -654,7 +657,19 @@ function monthlyHOAFor(property,record,month) {
   return HOA_ASSESSMENT_ACTUALS.has(property?.id)
     ? HOA_ASSESSMENT_ACTUALS.get(property.id) : num(record.hoa);
 }
-function annualTaxFor(property, record,month) {
+function paymentNotes(f){
+ const lines=[];
+ if(f.debit)lines.push(usd(f.debit)+' every two weeks',usd(f.debit*2)+' for two debits');
+ if(f.escrow)lines.push(usd((f.debit?f.debit*2:f.mortgage)-f.escrow)+' principal + interest',usd(f.escrow)+' escrow included');
+ if(f.included)lines.push(usd(f.included)+' tax included');
+ return lines.map(line=>'<div style="font-size:0.85em;font-weight:400">'+line+'</div>').join('');
+}
+function annualTaxFor(property,record,month){
+  const f=adjustedRecord(property?.id,record,month);
+  if(f.escrow)return 0;
+  return Math.max(0,assessedTax(property,record,month)-12*(f.included||0));
+}
+function assessedTax(property, record,month) {
   if(sellerPays(property?.id,month))return 0;
   const live=LIVE_TAX_ACTUALS.get(property?.id),period=monitorMonth(month);
   if(live&&(!live.observedAt||Date.now()-Date.parse(live.observedAt)<=48*3600000)){const years=live.taxYear.split('/');if(years.length===1?period.slice(0,4)===years[0]:period>=years[0]+'-07'&&period<=years[1]+'-06')return live.value;}
@@ -951,6 +966,7 @@ function computeAnnualPL(property, record = {}) {
 }
 
 function computeMonthlyPL(property, record = {}, month) {
+  record=adjustedRecord(property.id,record,month);
   const rent = num(record.rent);
   const mortgage = num(record.mortgage);
   const hoa = monthlyHOAFor(property, record,month);
@@ -1045,10 +1061,10 @@ function openPropertyModal(property) {
     <div class="modalGrid">
       <div class="modalItem"><div class="modalLabel">Monthly Rent</div><div class="modalValue">${usd(rent)}</div></div>
       <div class="modalItem"><div class="modalLabel">Security Deposit</div><div class="modalValue">${usd(f.deposit || 0)}</div></div>
-      <div class="modalItem"><div class="modalLabel">Mortgage</div><div class="modalValue">${usd(mortgage)}</div></div>
+      <div class="modalItem"><div class="modalLabel">Loan · monthly average</div><div class="modalValue">${usd(mortgage)}${paymentNotes(f)}</div></div>
       <div class="modalItem"><div class="modalLabel">HOA</div><div class="modalValue">${usd(hoa)}</div></div>
       <div class="modalItem"><div class="modalLabel">Maintenance</div><div class="modalValue">${usd(maintenance)}</div></div>
-      <div class="modalItem"><div class="modalLabel">Taxes</div><div class="modalValue">${usd(tax)}</div></div>
+      <div class="modalItem"><div class="modalLabel">Additional taxes</div><div class="modalValue">${usd(tax)}</div></div>
       <div class="modalItem"><div class="modalLabel">Total Monthly Expenses</div><div class="modalValue">${usd(expenses)}</div></div>
       <div class="modalItem"><div class="modalLabel">Monthly Cash Flow</div><div class="modalValue ${monthlyNet >= 0 ? "pos" : "neg"}">${usd(monthlyNet)}</div></div>
       <div class="modalItem"><div class="modalLabel">Annual P&L</div><div class="modalValue ${annualNet >= 0 ? "pos" : "neg"}">${usd(annualNet)}</div></div>
@@ -1154,10 +1170,10 @@ const stressDisplay =
     tr.innerHTML = `
   <td>${p.name}</td>
   <td>${usd(rentVal)}</td>
-  <td>${usd(mortgageVal)}</td>
+  <td>${usd(mortgageVal)}${paymentNotes(f)}</td>
   <td>${usd(hoaVal)}</td>
   <td>${usd(maintVal)}</td>
-  <td>${sellerPays(p.id,month)?"Seller pays":usd(taxVal)}</td>
+  <td>${sellerPays(p.id,month)?"Seller pays":f.escrow?"In escrow":usd(taxVal)}</td>
   <td>${usd(expensesVal)}</td>
   <td class="${netVal >= 0 ? "pos" : "neg"}">${usd(netVal)}</td>
   <td class="${annualNetVal >= 0 ? "pos" : "neg"}">${usd(annualNetVal)}</td>
