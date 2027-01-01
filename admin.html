@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="robots" content="noindex,nofollow"/>
@@ -219,14 +220,14 @@
   <!-- KPI 
   <div class="card" id="adminKPI">
     <div class="kicker">Analytics</div>
-    <div class="h1">Key Performance Indicators</div>
+    <h1 class="h1">Key Performance Indicators</h1>
   </div> -->
 <!-- KPI ANCHOR (JS dependency only, no UI) -->
 <div id="adminKPI" hidden></div>
   <!-- OVERVIEW DASHBOARD -->
 <div class="card" id="kpiDashboard">
   <div class="kicker">Analytics</div>
-  <div class="h1">Overview Dashboard</div>
+  <h1 class="h1">Overview Dashboard</h1>
   <!-- 7 / 30 DAY WRAPPER -->
   <div class="overviewGrid">
 
@@ -305,7 +306,7 @@
 <p role="status" id="vaMsg">Checking administrator access…</p>
 <div id="vaContent" hidden>
 <div class="vaCols">
-<form id="vaAccess">
+<form id="vaAccess"><p>Use approved email addresses only. Saving changes controls which private materials the investor can open.</p>
 <h3>People & permissions</h3>
 <label>Manage investor<select id="vaWho"></select></label>
 <label>Investor email<input type="email" id="vaEmail" required maxlength="254" autocomplete="off"></label>
@@ -314,7 +315,7 @@
 <div class="vaBar"><button id="vaSave">Approve access</button><button type="button" class="danger" id="vaRevoke">Revoke access</button></div>
 <p>Share the portal link yourself. No invitation is sent when you save. The investor requests a one-time code at sign-in.</p>
 </form>
-<div><form id="vaAdd"><h3>Private library</h3>
+<div><form id="vaAdd"><p>Only share information you have permission to distribute. Remove sensitive personal details before uploading.</p><h3>Private library</h3>
 <label>Item type<select id="vaType"><option value="text">Financial information</option><option value="file">PDF document</option></select></label>
 <label>Title and reporting period<input required maxlength="120" id="vaTitle" placeholder="Example · Q4 operating income"></label>
 <label id="vaTextLabel">Information to share<textarea id="vaText" rows="4" maxlength="3000" placeholder="Include the property, amount, currency and period." required></textarea></label>
@@ -332,7 +333,7 @@
 </div>
 <div class="card" id="sessionInsights">
   <div class="kicker">Behavior</div>
-  <div class="h1">Session estimates from legacy traffic logs</div>
+  <h1 class="h1">Session estimates from legacy traffic logs</h1>
 
   <div class="overviewGrid">
     <div class="overviewCard">
@@ -355,11 +356,11 @@
   <!-- DWELL TIME (PER PROPERTY) -->
   <div class="card" id="dwell">
     <div class="kicker">Analytics</div>
-    <div class="h1">Per-Property Dwell Time</div>
+    <h1 class="h1">Per-Property Dwell Time</h1>
     <div class="small muted">Measured active time on each listing. Excludes unmeasured views.</div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;">
-      <select id="dwellWindow">
+      <select aria-label="Time spent reporting period" id="dwellWindow">
         <option value="7">Last 7 days</option>
         <option value="30">Last 30 days</option>
         </select>
@@ -383,7 +384,7 @@
 <!-- NEW CONVERSION FUNNELS -->
 <div class="card" id="funnels">
   <div class="kicker">Analytics</div>
-  <div class="h1">Conversion Funnels</div>
+  <h1 class="h1">Conversion Funnels</h1>
 
   <!-- Controls -->
   <div class="funnelControls">
@@ -430,7 +431,7 @@
   <!-- REAL-TIME STREAM (SSE) -->
   <div class="card" id="realtime">
     <div class="kicker">Live</div>
-    <div class="h1">Real-Time Event Stream</div>
+    <h1 class="h1">Real-Time Event Stream</h1>
     <div class="small muted">Streams events as they happen (requires SSE endpoint).</div>
 
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0;">
@@ -449,7 +450,7 @@
 <!-- ANOMALY DETECTION -->
 <div class="card" id="anomalyDetection">
   <div class="kicker">Analytics</div>
-  <div class="h1">Anomaly Detection</div>
+  <h1 class="h1">Anomaly Detection</h1>
 
   <!-- Summary -->
   <ul id="anomalyList" style="list-style:none;padding-left:0;margin:10px 0;"></ul>
@@ -499,7 +500,7 @@
 <!-- TRAFFIC SOURCES -->
 <div class="card" id="trafficSources">
   <div class="kicker">Attribution</div>
-  <div class="h1">Traffic Sources</div>
+  <h1 class="h1">Traffic Sources</h1>
 
   <table class="table">
     <thead>
@@ -515,7 +516,7 @@
 <!-- DEVICE INSIGHTS -->
 <div class="card" id="deviceInsights">
   <div class="kicker">Environment</div>
-  <div class="h1">Device & Browser</div>
+  <h1 class="h1">Device & Browser</h1>
 
   <table class="table">
     <thead>
@@ -532,7 +533,7 @@
   <!-- ENGAGEMENT -->
   <div class="card" id="propertyRanking">
     <div class="kicker">Analytics</div>
-    <div class="h1">Property Engagement Ranking</div>
+    <h1 class="h1">Property Engagement Ranking</h1>
     <table class="table">
       <thead>
         <tr>
@@ -547,15 +548,15 @@
   <!-- HEATMAP -->
   <div class="card">
     <div class="kicker">Analytics</div>
-    <div class="h1">Event Heatmap</div>
+    <h1 class="h1">Event Heatmap</h1>
     <div id="adminHeatmap" style="height:420px;border-radius:12px;"></div>
   </div>
 <!-- ALERT THRESHOLDS -->
 <div class="card" id="alertThresholds">
   <div class="kicker">System</div>
-  <div class="h1">Alert Thresholds</div>
+  <h1 class="h1">Alert Thresholds</h1>
 
-  <form id="thresholdForm" class="thresholdForm">
+  <form id="thresholdForm" class="thresholdForm"><p>Alert preferences are saved in this browser.</p>
     <label>
       Traffic Spike Ratio
       <input type="number" step="0.1" min="1" id="trafficSpikeRatio">
@@ -586,7 +587,7 @@
   <!-- EVENTS -->
   <div class="card" id="events">
     <div class="kicker">Analytics</div>
-    <div class="h1">Tracked Events</div>
+    <h1 class="h1">Tracked Events</h1>
     <div id="adminControls"></div>
     <table class="table" id="eventsTable">
       <thead>
@@ -602,24 +603,24 @@
   <!-- AVAILABILITY -->
   <div class="card" id="availability">
     <div class="kicker">Admin</div>
-    <div class="h1">Rental Availability</div>
+    <h1 class="h1">Rental Availability</h1>
     <!-- PROPERTY CONTENT EDITOR -->
 <div class="card" id="propertyEditor">
   <div class="kicker">Admin</div>
-  <div class="h1">Edit Property Content</div>
+  <h1 class="h1">Edit Property Content</h1>
 
-  <select id="editorPropertySelect"></select>
+  <select aria-label="Property to edit" id="editorPropertySelect"></select>
 
-  <label>Description / Summary</label>
+  <label for="editorSummary">Description / Summary</label>
   <textarea id="editorSummary" rows="3"></textarea>
 
-  <label>Details</label>
+  <label for="editorDetails">Details</label>
   <textarea id="editorDetails" rows="5"></textarea>
 
-  <label>Photo URLs (one per line)</label>
+  <label for="editorPhotos">Photo URLs (one per line)</label>
   <textarea id="editorPhotos" rows="4"></textarea>
 
-  <label>Video Type</label>
+  <label for="editorVideoType">Video Type</label>
   <select id="editorVideoType">
     <option value="">None</option>
     <option value="youtube">YouTube</option>
@@ -627,7 +628,7 @@
     <option value="mp4">MP4</option>
   </select>
 
-  <label>Video URL</label>
+  <label for="editorVideoUrl">Video URL</label>
   <input id="editorVideoUrl" type="text"/>
 
   <button id="savePropertyContent" class="btn primary">
@@ -644,7 +645,7 @@
   <!-- AUDIT -->
   <div class="card" id="audit">
     <div class="kicker">Audit</div>
-    <div class="h1">Admin Activity</div>
+    <h1 class="h1">Admin Activity</h1>
     <table class="table" id="auditTable">
       <thead>
         <tr>
@@ -657,8 +658,8 @@
 
 </div>
 
-<script src="assets/data.js"></script>
-<script src="assets/app.js?v=24fdcb95cb1b"></script>
+<script src="assets/data.js?v=notice27"></script>
+<script src="assets/app.js?v=notice27"></script>
 <script src="assets/visits.js?v=ir2" defer></script>
 
 <script>

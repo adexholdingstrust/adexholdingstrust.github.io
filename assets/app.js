@@ -9,7 +9,8 @@ const visitTracker = (function visitorTracker(){
   let state, page, active=0, last=Date.now(), input=last, sent=0;
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-  const off=()=>navigator.globalPrivacyControl===true||read(optKey)==='1';
+  const choiceKey='adex.analytics.choice.v2';
+  const off=()=>navigator.globalPrivacyControl===true||read(optKey)==='1'||read(choiceKey)!=='allow';
   const enabled=()=>allowed.includes(location.pathname)&&!off();
   const uuid=()=>crypto.randomUUID();
   const clean=v=>v && /^[a-z0-9_-]{1,48}$/i.test(v)&&!/\d{7}/.test(v)?v:'';
@@ -68,17 +69,44 @@ const visitTracker = (function visitorTracker(){
     input=last=now;
   }
   function pause(){tick(true);focused=false}
+  function clearIdentity(){
+    state=page=null;
+    try{localStorage.removeItem(idKey)}catch{}
+  }
   function setup(){
-    const toggle=document.getElementById('visitorChoice');
-    if(toggle){
-      if(navigator.globalPrivacyControl)document.getElementById("choiceStatus").textContent="Global Privacy Control is on. Visitor analytics are disabled.";
-      toggle.checked=off();toggle.disabled=navigator.globalPrivacyControl===true;
-      toggle.addEventListener('change',()=>{
-        save(optKey,toggle.checked?'1':'0');
-        if(toggle.checked){try{localStorage.removeItem(idKey)}catch{} state=page=null}
-        document.getElementById('choiceStatus').textContent=toggle.checked?'Visitor analytics are off in this browser.':'Visitor analytics will resume on your next page.';
-      });
+    if(!allowed.includes(location.pathname))return;
+    const gpc=navigator.globalPrivacyControl===true;
+    const box=document.createElement('section');
+    box.className='privacyPanel';box.setAttribute('aria-label','Visitor analytics');
+    box.innerHTML='<strong>Allow visitor analytics?</strong><p>We use browser storage to recognize repeat visits and email our team about viewed properties, searches, approximate location, referral source and time on site. You can use the site without tracking. <a href="/privacy.html#privacy">Privacy and cookies</a></p><div><button type="button" id="declineStats">Decline</button><button type="button" id="allowStats">Allow analytics</button></div>';
+    document.querySelector('.mast')?.after(box);
+    const toggle=document.getElementById('visitorChoice'),status=document.getElementById('choiceStatus');
+    function sync(){
+      if(off())clearIdentity();
+      box.hidden=gpc||read(optKey)==='1'||['deny','allow'].includes(read(choiceKey));
+      if(toggle){toggle.checked=off();toggle.disabled=gpc}
+      if(status)status.textContent=gpc?'Global Privacy Control is on. Analytics are off.':off()?'Visitor analytics are off.':'Visitor analytics are on. You can switch them off here.';
     }
+    function choose(allow){
+      if(gpc)return;
+      save(optKey,allow?'0':'1');save(choiceKey,allow?'allow':'deny');
+      sync();
+      if(!box.hidden){box.querySelector('p').textContent='Browser storage is unavailable. Analytics remain off.';return}
+      if(allow&&enabled()){
+        const id=new URLSearchParams(location.search).get('id');
+        const land=location.pathname==='/land.html',rental=location.pathname==='/property.html';
+        const item=(land||rental)&&window.ADEX_DATA?.[land?'lands':'rentals']?.find(x=>x.id===id);
+        if(item&&land)trackEvent('view_land',{id,name:item.name,acres:item.acres,parcelId:item.parcelId});
+        else if(item)trackEvent('view_rental',{id,name:item.name,status:item.status});
+        else trackEvent('page_view',{});
+      }
+      if(!toggle)document.querySelector('.mast a')?.focus();
+    }
+    box.querySelector('#declineStats').onclick=()=>choose(false);
+    box.querySelector('#allowStats').onclick=()=>choose(true);
+    toggle?.addEventListener('change',()=>choose(!toggle.checked));
+    window.addEventListener('storage',e=>{if([choiceKey,optKey,null].includes(e.key))sync()});
+    sync();
   }
   window.addEventListener('storage',event=>{if(event.key===optKey||event.key===null){page=state=null}});
   document.addEventListener('DOMContentLoaded',setup);
@@ -597,13 +625,13 @@ async function initAdminEventHeatmap() {
     "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;";
 
   controls.innerHTML = `
-    <select id="heatDays">
+    <select aria-label="Map time range" id="heatDays">
       <option value="7">Last 7 days</option>
       <option value="30">Last 30 days</option>
       <option value="">All time</option>
     </select>
 
-    <select id="heatSeverity">
+    <select aria-label="Minimum severity" id="heatSeverity">
       <option value="1">All severity</option>
       <option value="3">Severity ≥ 3</option>
       <option value="4">Severity ≥ 4</option>
@@ -718,6 +746,7 @@ function flushSearch() {
   }
 }
 function queueSearch(type, data) {
+  if(!visitTracker.enabled())return;
   clearTimeout(searchTimer);
   pendingSearch = {type, data, signature: JSON.stringify(data)};
   searchTimer = setTimeout(flushSearch, 1100);
@@ -1338,14 +1367,14 @@ function ensureFilterBar(hostId, items, kind) {
     bar.style.flexWrap = "wrap";
     bar.style.margin = "12px 0 18px";
     bar.innerHTML = `
-      <select class="countrySel">
+      <select aria-label="Country" class="countrySel">
         <option value="ALL">All Countries</option>
       </select>
-      <select class="countySel" style="display:${kind === "lands" ? "inline-flex" : "none"}">
+      <select aria-label="County" class="countySel" style="display:${kind === "lands" ? "inline-flex" : "none"}">
         <option value="ALL">All Counties</option>
       </select>
-      <input class="acreMin" style="display:${kind === "lands" ? "inline-flex" : "none"}" type="number" min="0" step="0.01" placeholder="Min acres" />
-      <input class="acreMax" style="display:${kind === "lands" ? "inline-flex" : "none"}" type="number" min="0" step="0.01" placeholder="Max acres" />
+      <input aria-label="Minimum acres" class="acreMin" style="display:${kind === "lands" ? "inline-flex" : "none"}" type="number" min="0" step="0.01" placeholder="Min acres" />
+      <input aria-label="Maximum acres" class="acreMax" style="display:${kind === "lands" ? "inline-flex" : "none"}" type="number" min="0" step="0.01" placeholder="Max acres" />
     `;
     host.parentElement.insertBefore(bar, host);
   }
@@ -1456,7 +1485,7 @@ function setPropertySEO(p) {
   // Pick best image for previews
   const image =
     (p.photos && p.photos[0]) ||
-    googleStreetViewImage(p.embedQuery || p.address || p.name);
+    "/assets/logo.png";
 
   /* ---------- <title> ---------- */
   document.title = title;
@@ -1542,10 +1571,7 @@ function setLandSEO(l) {
   const description =
     `${l.acres ?? "—"} acre land parcel located in ${l.county || ""}, ${l.state || ""}.`;
 
-  const image = googleStaticMap(
-    l.address || `${l.county} ${l.state}`,
-    "satellite"
-  );
+  const image = new URL(l.photos?.[0]||"/assets/logo.png",location.origin).href;
 
   document.title = title;
 
@@ -1585,13 +1611,14 @@ function buildCarouselHtml(photos, alt) {
     .map(
       (u, i) => `
       <div class="slide" data-i="${i}" style="min-width:100%;max-width:100%;">
-        <img loading="lazy" data-src="${escapeHtml(u)}" alt="${escapeHtml(alt)} photo ${i + 1}" />
+        <img loading="lazy" data-src="${escapeHtml(u)}" alt="${escapeHtml(alt)} · ${escapeHtml(window.ADEX_PHOTO_ALT?.[u]||("Photo "+(i+1)))}" />
       </div>`
     )
     .join("");
 
   return `
     <div class="carousel" style="position:relative;overflow:hidden;border-radius:16px;">
+      ${list[0]?.includes('/Ibudo/')?'<div style="position:absolute;z-index:3;top:4px;left:4px;background:#132e40;color:white;padding:4px 8px;font-size:13px">Illustrative views · finishes may vary</div>':''}
       <div class="track" style="display:flex;transition:transform .25s ease;will-change:transform;">
         ${slides}
       </div>
@@ -1614,11 +1641,15 @@ function wireCarousels(scope = document) {
     const slides = qsa(".slide", track);
     const max = Math.max(0, slides.length - 1);
 
+    const live=document.createElement('span');live.className='assistOnly';live.setAttribute('aria-live','polite');car.appendChild(live);
     const go = n => {
       i = Math.max(0, Math.min(max, n));
+      slides.forEach((s,j)=>s.setAttribute('aria-hidden',String(j!==i)));
+      live.textContent='Photo '+(i+1)+' of '+slides.length;
       track.style.transform = `translateX(${-i * 100}%)`;
     };
 
+    go(0);if(!max)prev.hidden=next.hidden=true;
     prev.addEventListener("click", () => go(i - 1));
     next.addEventListener("click", () => go(i + 1));
      if (IS_TOUCH) {
@@ -1779,30 +1810,6 @@ function renderPropertiesPage(avail) {
 
       const q = p.embedQuery || p.address || p.name;
 
-      const heroImg = document.createElement("img");
-      heroImg.alt = p.name;
-      heroImg.loading = "lazy";
-
-      // Fallback chain (no key required):
-      // 1) satellite static map  2) roadmap static  3) osm
-      const fallbacks = [
-        googleStreetViewImage(q),
-        googleStaticMap(q, "satellite"),
-        googleStaticMap(q, "roadmap"),
-        osmStaticFallback(q)
-      ];
-      safeImgWithFallbacks(heroImg, fallbacks);
-
-      const streetView = p.streetViewEmbed
-        ? `
-          <div class="map" style="margin-top:12px;">
-            <iframe loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-              data-src="${escapeHtml(p.streetViewEmbed)}"></iframe>
-            <div style="opacity:.75;font-size:12px;margin-top:6px;">Street View (when available)</div>
-          </div>
-        `
-        : "";
-
       const carousel = buildCarouselHtml(p.photos, p.name);
 
       const rentText =
@@ -1839,24 +1846,13 @@ function renderPropertiesPage(avail) {
           </a>
         </div>
 
-        ${streetView}
-
-        <div class="map" style="margin-top:12px;">
-          <iframe loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-            data-src="${escapeHtml(mapEmbedSrc(q))}"></iframe>
-          <div style="opacity:.75;font-size:12px;margin-top:6px;">Map</div>
-        </div>
       `;
-
       // media area
       const media = qs(".media", card);
       if (carousel) {
         media.innerHTML = carousel;
       } else {
-        // Use fallback images
-        heroImg.setAttribute("data-src", heroImg.src);
-        heroImg.removeAttribute("src");
-        media.appendChild(heroImg);
+        media.textContent="Photos available on request";
       }
 
       host.appendChild(card);
@@ -1906,7 +1902,7 @@ function renderPropertyDetailPage(avail) {
       ${escapeHtml(p.type)} • ${escapeHtml(p.city || "")}, ${escapeHtml(p.state || "")}
     </div>
 
-    <p>${escapeHtml(p.details || p.summary || "")}</p>
+    <p>${escapeHtml(p.details || p.summary || "")}</p><p>Contact <a href="/contact.html">tenant services</a> for current rent, required fees, deposits, availability and accessible viewing options. Photos may show an earlier condition.</p>
 
     ${
       p.rent
@@ -1921,11 +1917,7 @@ function renderPropertyDetailPage(avail) {
       ${available ? "Available" : "Rented"}
     </span>
 
-    <div class="map" style="margin-top:16px;">
-      <iframe loading="lazy"
-        data-src="${escapeHtml(mapEmbedSrc(q))}">
-      </iframe>
-    </div>
+    <p><a href="${escapeHtml(p.mapsLink || "https://www.google.com/maps?q="+encodeURIComponent(q))}" rel="noopener noreferrer" target="_blank">Open Google Maps ↗</a></p>
   `;
 
   setupLazy();
@@ -1989,18 +1981,8 @@ if (mapEl) {
     initLandDetailMap(l);
   }
 
-  // 3) Google Maps iframe fallback
   else {
-    const q = l.address || `${l.county} ${l.state}`.trim();
-    mapEl.innerHTML = `
-      <iframe
-        loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"
-        src="${mapEmbedSrc(q)}"
-        style="width:100%;height:100%;border:0;border-radius:16px;"
-        aria-label="Parcel map"
-      ></iframe>
-    `;
+    mapEl.innerHTML='<a class="regionExternal" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l.embedQuery||l.name)+'" target="_blank" rel="noopener noreferrer">Open approximate location in Google Maps ↗</a>';
   }
 }
 
@@ -2032,7 +2014,7 @@ const landUse = landUseArr
   .join("");
 
   factsEl.innerHTML = `
-    <div><b>Acreage:</b> ${escapeHtml(String(l.acres ?? "—"))}</div>
+    <p>Approximate acreage and location only. Confirm title, boundaries, access, zoning, utilities and water with the appropriate authorities before relying on this listing.</p><div><b>Acreage:</b> ${escapeHtml(String(l.acres ?? "—"))}</div>
     <div><b>Parcel ID:</b> ${escapeHtml(l.parcelId || "—")}</div>
     <div><b>County:</b> ${escapeHtml(l.county || "—")}</div>
     <div><b>State:</b> ${escapeHtml(l.state || "—")}</div>
@@ -2084,49 +2066,8 @@ if (descEl) {
    Video Rendering
 ======================= */
 function renderPropertyVideo(p) {
-  if (!p.video || !p.video.url) return "";
-
-  if (p.video.type === "youtube") {
-    const id = p.video.url.split("v=")[1]?.split("&")[0];
-    if (!id) return "";
-    return `
-      <div class="map" style="margin-top:16px;">
-        <iframe
-          loading="lazy"
-          data-src="https://www.youtube.com/embed/${id}"
-          allowfullscreen
-        ></iframe>
-        <div class="small">Property video</div>
-      </div>
-    `;
-  }
-
-  if (p.video.type === "vimeo") {
-    const id = p.video.url.split("/").pop();
-    return `
-      <div class="map" style="margin-top:16px;">
-        <iframe
-          loading="lazy"
-          data-src="https://player.vimeo.com/video/${id}"
-          allowfullscreen
-        ></iframe>
-        <div class="small">Property video</div>
-      </div>
-    `;
-  }
-
-  if (p.video.type === "mp4") {
-    return `
-      <div style="margin-top:16px;">
-        <video controls style="width:100%;border-radius:12px;">
-          <source src="${escapeHtml(p.video.url)}" type="video/mp4">
-        </video>
-        <div class="small">Property video</div>
-      </div>
-    `;
-  }
-
-  return "";
+ const id=p.video?.url?.match(/[?&]v=([\w-]{11})(?:&|$)/)?.[1];
+ return id?'<p><a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/watch?v='+id+'">Watch property video on YouTube ↗</a></p>':'';
 }
 /* =======================
    LANDS PAGE (FULL)
@@ -2218,19 +2159,6 @@ if (controls && !controls.bar.querySelector(".acreHint")) {
     items.forEach(l => {
       const q = l.address || `${l.county || ""} ${l.state || ""}`.trim() || l.name;
 
-      const img = document.createElement("img");
-      img.alt = l.name;
-      img.loading = "lazy";
-      const fallbacks = [
-        googleStaticMap(q, "satellite"),
-        googleStaticMap(q, "terrain"),
-        googleStaticMap(q, "roadmap"),
-        osmStaticFallback(q)
-      ];
-      safeImgWithFallbacks(img, fallbacks);
-      // keep src intact – browser handles lazy loading
-
-
       const assessor = assessorLinkFor(l);
       const maps = l.links?.maps || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
@@ -2264,7 +2192,9 @@ card.innerHTML = `
 `;
 
       const media = qs(".media", card);
-      media.appendChild(img);
+      if(l.photos?.length){
+        const image=document.createElement('img');image.alt=l.name+' · '+(window.ADEX_PHOTO_ALT?.[l.photos[0]]||'Area view');image.loading='lazy';image.src=l.photos[0];media.appendChild(image);
+      }else media.remove();
 
       host.appendChild(card);
     });
@@ -2537,7 +2467,7 @@ function renderAdmin(avail) {
 
   window.ADEX_DATA.rentals.forEach(p => {
 const sel = document.createElement("select");
-sel.dataset.id = p.id;
+sel.dataset.id = p.id;sel.setAttribute('aria-label','Availability for '+p.name);
 sel.innerHTML = `
   <option value="rented">Rented</option>
   <option value="available">Available</option>
@@ -2557,7 +2487,8 @@ track.className = "toggleTrack";
 sel.addEventListener("change", () => {
   toggle.dataset.state = sel.value;
 });
-     toggle.addEventListener("click", () => {
+     toggle.addEventListener("click", e => {
+  if(e.target===sel)return;
   sel.value = sel.value === "available" ? "rented" : "available";
   toggle.dataset.state = sel.value;
 });

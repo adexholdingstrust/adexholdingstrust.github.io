@@ -64,3 +64,39 @@ body #lands,body #propertyList{grid-template-columns:repeat(auto-fit,minmax(min(
  .duo,.atlas{grid-template-columns:1fr}.sectionHead,.strip{flex-direction:column;align-items:start;gap:12px}.card{padding:14px!important}
  .base{font-size:13px}.filterBar{flex-wrap:wrap}.atlas iframe{height:260px}
 }
+
+.privacyPanel{background:#f0f5f6;color:#143246;border:1px solid #728e99;padding:18px;margin:14px 0;border-radius:12px}
+.privacyPanel p{margin:5px 0 12px;max-width:82ch}
+.privacyPanel a,.card p a,.card .meta a,#propertyDetail p a{color:#174e67;text-decoration:underline;text-underline-offset:3px}
+.privacyPanel button,.carousel button,.regionExternal{color:white!important;background:#14364a!important;border:1px solid #14364a;border-radius:7px;padding:10px 15px;min-height:44px;min-width:44px;font:600 16px Arial;cursor:pointer}
+.privacyPanel div{display:flex;flex-wrap:wrap;gap:10px}
+.regionExternal{display:flex;align-items:center;justify-content:center;text-decoration:underline;min-height:100px}
+.assistOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body :focus-visible{outline:3px solid #115e80!important;outline-offset:3px;box-shadow:0 0 0 3px white!important}
+body a.propertyOverlayLink:focus-visible{outline-offset:-5px}
+.propertyCard:focus-within{box-shadow:0 0 0 3px #145974!important}
+.propertyCard .body a,.propertyCard .carousel button{position:relative;z-index:4!important;pointer-events:auto}
+.propertyCard .carousel button{position:absolute}
+body .propertyCard .body a{color:#674309;text-decoration:underline}
+body :is(input,textarea,select){color:#102f40;background:white;border-color:#627785}
+body ::placeholder{color:#475d69;opacity:1}
+body .badge.ok{color:#0f5436;background:#e6f6ea}
+body .badge.bad{color:#80251a;background:#fff1ef}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;animation:none!important}}
+.mast nav a:last-child:is(:hover,[aria-current]){color:white}
+body .vista:before{background:linear-gradient(95deg,#091e2ef7,#0a2235d9 55%,#091e2e9c)}
+body .vista :is(h1,p,span,.lineLink){color:#fff}
+body .privacyPanel button:hover{background:#26526a!important}
+body .card .meta a:hover,body .card p a:hover{text-decoration-thickness:2px}
+body .privacyPanel[hidden],body .carousel button[hidden]{display:none!important}
+.privacyPanel a:focus-visible{color:#143246}
+.mast nav a:last-child{color:white!important}
+body .card .meta a:not(.btn),.base a{text-decoration:underline;text-underline-offset:3px}
+body .propertyCard .media .carousel{height:100%}
+body .propertyCard .carousel :is(.track,.slide){height:100%}
+body .propertyCard .carousel button{pointer-events:auto!important}
+.skipContent{position:absolute;top:-200px;left:12px;z-index:9999;padding:12px;color:#142e40;background:white}.skipContent:focus{top:12px}
+body .card .tile{background:#fff!important;color:#173448!important;border:1px solid #aabac4}
+body .card .tile :is(.kicker,h3,.meta){color:#173448!important}
+.assistOnly{color:#fff;background:#153749}
+body .card .tile .btn.primary{color:white!important;background:#153749!important}

@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Adex Holdings Trust | Finance</title>
@@ -475,7 +476,7 @@ tr {
 <div class="wbar"><div><small>ADEX HOLDINGS TRUST</small><h2>Portfolio wealth</h2></div><div><button type="button" data-unit="USD" aria-pressed="true">United States · USD</button> <button type="button" data-unit="NGN" aria-pressed="false">Nigeria · NGN</button></div></div>
 <div class="cardBody">
 <div id="wealthMetrics">Loading private records…</div>
-<div class="wline"><h3>Equity outlook</h3><label>Annual value change (%) <input id="wealthRate" type="number" min="-20" max="20" step="0.1" value="0"></label></div>
+<div class="wline"><h3>Equity outlook</h3><label>Annual value change (%) <input aria-label="Annual change in property value, percent" id="wealthRate" type="number" min="-20" max="20" step="0.1" value="0"></label></div>
 <div id="wealthForecast" aria-live="polite"></div>
 <small>Equity covers valued properties only. Debt projections include all known balances. Values start at the latest available estimate. Scheduled principal reduces debt. Future snowball payments, extra biweekly payments, sale costs and taxes on a sale are excluded.</small>
 <details open><summary>Property values and equity</summary><div class="wscroll"><table><thead><tr><th>Property</th><th>Market estimate</th><th>Debt</th><th>Equity</th><th>Loan to value</th><th>Record</th></tr></thead><tbody id="wealthRows"></tbody></table></div></details>
@@ -493,7 +494,7 @@ tr {
 
 <!-- HEADER -->
 <div class="top">
-  <img src="https://adexholdings.com/assets/logo.png">
+  <img alt="Adex Holdings Trust" src="https://adexholdings.com/assets/logo.png">
   <div>
     <div class="title">ADEX HOLDINGS TRUST</div>
     <div class="sub">Finance overview</div>
@@ -506,7 +507,7 @@ tr {
   <div class="cardBody controls">
     <div>
       <label style="font-size:12px;opacity:.6">Cash reserves for stress test</label>
-      <input id="reserveInput" type="number" value="5000" onchange="renderTable()">
+      <input aria-label="Cash reserves" id="reserveInput" type="number" value="5000" onchange="renderTable()">
     </div>
 
     <div>
