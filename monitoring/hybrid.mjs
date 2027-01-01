@@ -34,14 +34,10 @@ await run("INSERT OR REPLACE INTO migration_state VALUES ('verified',?)",[Date.n
 console.log('Storage readback and mirror verified');
 const resp=await fetch(base+'/workers/scripts/adex-trust-security',{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
 const entry=(await resp.formData()).get('worker.js'),src=typeof entry==='string'?entry:await entry.text();
-console.log('Entrypoints',src.match(/async fetch\([^)]{0,55}\)\s*\{/g),src.match(/export default \{/g)?.length);
-console.log('Stores', [...new Set([...src.matchAll(/(?:ADEX_KV|ACQUISITION_STORE)\.(\w+)\(/g)].map(x=>x[1]))]);
-console.log('Finance primitives',src.split('\n').filter(x=>x.includes('financials_v1:')).map(x=>x.match(/\.(get|put|delete|list)\(/)?.[1]||'key'));
-console.log('Key categories',src.split('\n').filter(l=>/\.put\(|\.list\(|financials_v1:|rateLimit\(/.test(l)).map(l=>[l.match(/\.(put|list|get)\(/)?.[1]||'ref',l.match(/['"`][a-zA-Z_-][a-zA-Z_0-9-]{1,20}:/)?.[0]||l.match(/\.put\(([a-zA-Z]+)/)?.[1]||'other'].join('-')).join(' '));
 
-for(const line of src.split('\n')){
- if(/(const|let) (key|alertKey)\s*=|ADEX_KV\.(list|put)|rateLimit\(env|financials_v1:|activity:/.test(line)){
- const safe=line.trim().slice(0,132).replace(/[A-Za-z0-9_-]{23,}/g,'[omitted]').replace(/[\w.-]+@[\w.-]+/g,'[email]');
- if(!/token|secret|bearer|password/i.test(safe))console.log('Pattern',safe);
- }
-}
+const rate=src.slice(src.indexOf('async function rateLimit'),src.indexOf('async function rateLimit')+520);
+console.log('Storage types',rate.match(/(\.\w+\(|[a-zA-Z0-9_-]+:)/g)?.slice(0,24));
+console.log('Storage helpers',src.split('\n').filter(l=>/\b(kvPut|putJSON|writeJSON|kvSet|setJSON|getJSON|kvGet|kvWrite)\(/i.test(l)).map(l=>l.match(/['"`][a-zA-Z0-9_-]{1,25}[:'"`]/)?.[0]||'variable').join(','));
+const gql=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({query:'{viewer{accounts(filter:{accountTag:"8956c5a630c91f81296ffb3e8f9a7532"}){kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+new Date().toISOString().slice(0,10)+'"}){dimensions{actionType} sum{requests}}}}}'})});
+const data=await gql.json();
+console.log('Usage permission',!!data.data?.viewer?.accounts?.[0]?.kvOperationsAdaptiveGroups,data.errors?.[0]?.message?.replace(/[a-f0-9]{20,}/g,'-')?.slice(0,120));
