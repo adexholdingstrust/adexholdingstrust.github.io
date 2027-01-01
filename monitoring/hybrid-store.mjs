@@ -3,7 +3,7 @@ export function hybridEnv(env){
  if(!db)return env;
  function wrap(kv,visits){
   if(!kv)return kv;
-  const routed=k=>visits?/^(journey:(open:|history:|health$)|financials_v1:)/.test(k):/^(monitor:(snapshot:|milestones:|delivery:|health$|coverage:|payment-state|balance-notice:|hoa-progress:|bill:)|risk:review:)/.test(k);
+  const routed=k=>visits?/^(journey:(open:|history:|health$))/.test(k):/^(monitor:(snapshot:|milestones:|delivery:|health$|coverage:|payment-state|balance-notice:|hoa-progress:|bill:)|risk:review:)/.test(k);
   const now=()=>Math.floor(Date.now()/1000);
   return new Proxy(kv,{get(target,prop){
    if(prop==='get')return async(k,opt)=>{
@@ -35,7 +35,7 @@ export function hybridEnv(env){
     if(!prefix?.startsWith('journey:open:')&&!prefix?.startsWith('journey:history:'))return kv.list(opts);
     const result=await db.prepare("SELECT k,meta FROM adex_records WHERE k>=? AND k<? AND (expires IS NULL OR expires>?) ORDER BY k").bind(prefix,prefix+'~',now()).all();
     const keys=result.results.map(r=>({name:r.k,metadata:JSON.parse(r.meta)}));
-    if(prefix==='journey:open:'&&Date.now()<Date.parse('2027-01-05T00:00:00Z')){
+    if(prefix==='journey:open:'&&Date.now()<Date.parse('2027-01-04T12:00:00Z')){
      let cursor;
      do{
       const p=await kv.list({prefix,cursor});
