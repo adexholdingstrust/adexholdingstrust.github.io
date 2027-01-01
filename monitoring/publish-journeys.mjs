@@ -36,3 +36,23 @@ console.log('Verified deployed revision, summary bindings and schedule');
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
+
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const kv=async (key,method='GET',body,query='')=>{
+ const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
+ if(!r.ok){if(r.status===404&&method==='GET')return 'null';throw Error('Storage '+r.status)}
+ return r.text();
+};
+const temp='monitor:setup:wealth-import-v1';
+
+import {generateKeyPairSync,createPublicKey} from 'node:crypto';
+let key=await kv(temp);
+if(key==='null'){
+ const {privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
+ key=privateKey.export({type:'pkcs8',format:'pem'});
+ await kv(temp,'PUT',key);
+}
+console.log('Setup public key',createPublicKey(key).export({type:'spki',format:'der'}).toString('base64'));
