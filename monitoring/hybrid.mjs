@@ -41,4 +41,14 @@ async function stats(fragment){
 }
 const kv=await stats('kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+day+'"}){dimensions{actionType} sum{requests}}');
 const d1=await stats('d1AnalyticsAdaptiveGroups(limit:10,filter:{date:"'+day+'"}){sum{rowsRead rowsWritten}}');
-console.log('Usage dimensions',kv.map(x=>x.dimensions.actionType).join(','),d1.length);
+const used=Object.fromEntries(kv.map(x=>[x.dimensions.actionType,x.sum.requests]));
+if(!d1.length)throw Error('D1 statistics unavailable');
+const report={at:Date.now(),day,kvWrites:used.write??0,kvLists:used.list??0,kvReads:used.read??0,kvDeletes:used.delete??0,d1Writes:d1[0].sum.rowsWritten,d1Reads:d1[0].sum.rowsRead};
+await run("INSERT OR REPLACE INTO adex_records(k,val,changed) VALUES('system:quota',?,?)",[JSON.stringify(report),report.at]);
+console.log('Private usage snapshot updated');
+const resp=await fetch(base+'/workers/scripts/adex-trust-security',{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
+const entry=(await resp.formData()).get('worker.js'),src=typeof entry==='string'?entry:await entry.text();
+
+const keys=[...src.matchAll(/(?:getJson|putJson|readJson|writeJson|loadKV|saveKV|kvPut|kvGet|setKV|storeJson|getKV|saveJSON|storeKV|readKV|writeKV)\s*\([^\n]{0,70}/gi)].map(x=>x[0].match(/['"`][A-Za-z_0-9:-]{1,24}/)?.[0]||'variable');
+console.log('Key names',keys.join(','));
+console.log('Helpers',Array.from(src.matchAll(/async function (\w+)\s*\(env,/g),x=>x[1]).join(','));
