@@ -32,12 +32,13 @@ const [{n}]=await run("SELECT count(*) n FROM adex_records a LEFT JOIN adex_back
 if(n)throw Error('Backup differs, retry after concurrent updates');
 await run("INSERT OR REPLACE INTO migration_state VALUES ('verified',?)",[Date.now()]);
 console.log('Storage readback and mirror verified');
-const resp=await fetch(base+'/workers/scripts/adex-trust-security',{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
-const entry=(await resp.formData()).get('worker.js'),src=typeof entry==='string'?entry:await entry.text();
-
-const rate=src.slice(src.indexOf('async function rateLimit'),src.indexOf('async function rateLimit')+520);
-console.log('Storage types',rate.match(/(\.\w+\(|[a-zA-Z0-9_-]+:)/g)?.slice(0,24));
-console.log('Storage helpers',src.split('\n').filter(l=>/\b(kvPut|putJSON|writeJSON|kvSet|setJSON|getJSON|kvGet|kvWrite)\(/i.test(l)).map(l=>l.match(/['"`][a-zA-Z0-9_-]{1,25}[:'"`]/)?.[0]||'variable').join(','));
-const gql=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({query:'{viewer{accounts(filter:{accountTag:"8956c5a630c91f81296ffb3e8f9a7532"}){kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+new Date().toISOString().slice(0,10)+'"}){dimensions{actionType} sum{requests}}}}}'})});
-const data=await gql.json();
-console.log('Usage permission',!!data.data?.viewer?.accounts?.[0]?.kvOperationsAdaptiveGroups,data.errors?.[0]?.message?.replace(/[a-f0-9]{20,}/g,'-')?.slice(0,120));
+const day=new Date().toISOString().slice(0,10);
+async function stats(fragment){
+ const r=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'content-type':'application/json'},body:JSON.stringify({query:'{viewer{accounts(filter:{accountTag:"8956c5a630c91f81296ffb3e8f9a7532"}){data:'+fragment+'}}}'})});
+ const v=await r.json(),rows=v.data?.viewer?.accounts?.[0]?.data;
+ if(!rows)throw Error('Usage metrics unavailable '+v.errors?.[0]?.message?.replace(/[a-f0-9]{20,}/g,'-')?.slice(0,125));
+ return rows;
+}
+const kv=await stats('kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+day+'"}){dimensions{actionType} sum{requests}}');
+const d1=await stats('d1AnalyticsAdaptiveGroups(limit:10,filter:{date:"'+day+'"}){sum{rowsRead rowsWritten}}');
+console.log('Usage dimensions',kv.map(x=>x.dimensions.actionType).join(','),d1.length);
