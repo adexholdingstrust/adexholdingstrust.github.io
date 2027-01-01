@@ -1,0 +1,49 @@
+name: Single loan summary preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/loan-preview-once.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.run_attempt == 1 && github.event.before == '88bfebde9e5fc66b496a91881757909c2e45fdf7'
+    environment: github-pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preview to owner only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ADEX_MONITOR_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          BREVO: ${{ secrets.ADEX_MONITOR_BREVO_API_KEY || secrets.BREVO_API_KEY }}
+        run: |
+          node --input-type=module <<'EOF'
+          import {HOA_ALERT_RECIPIENTS} from './monitoring/hoa-rules.js';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const source=await readFile('./hoa-monitor-worker/monthly-principal.js','utf8');
+          const file='./hoa-monitor-worker/preview.mjs';
+          await writeFile(file,source.replace("if(date.slice(8)!=='15')return;","").replace("if(sent?.status==='sent')return;",""));
+          const {monthlyPrincipal}=await import(file);
+          const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+          const base='https://api.cloudflare.com/client/v4/accounts/8956c5a630c91f81296ffb3e8f9a7532/storage/kv/namespaces';
+          const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+          const get=async key=>{
+           const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key),{headers,redirect:'error'});
+           if(r.status===404)return null;
+           if(!r.ok)throw Error('Read failed '+r.status);
+           return r.json();
+          };
+          const now=new Date();
+          const msg=await monthlyPrincipal({HOA_MONITOR_KV:{get}},now,async(_,k,m)=>m);
+          assert.ok(msg.html.includes('Full rental payments')&&msg.text.includes('USD · Rental coverage')&&msg.html.includes('NGN · Rental coverage'));
+          const email=HOA_ALERT_RECIPIENTS.find(e=>e.endsWith('@gmail.com'));
+          assert.ok(email);
+          const note='TEST ONLY · Current estimates as of '+now.toLocaleDateString('en-US',{timeZone:'America/Los_Angeles'})+' Pacific. Partial reporting period. Scheduled delivery unchanged.';
+          const res=await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':process.env.BREVO,'content-type':'application/json'},body:JSON.stringify({sender:{email:'sitealert@adexholdings.com',name:'Adex Property Monitoring'},to:[{email}],subject:'[TEST] '+msg.subject,textContent:note+'\n'+msg.text,htmlContent:'<p style="text-align:center;font:14px Arial;color:#18313e">'+note+'</p>'+msg.html})});
+          console.log('Provider status',res.status);
+          if(!res.ok)process.exit(1);
+          EOF
