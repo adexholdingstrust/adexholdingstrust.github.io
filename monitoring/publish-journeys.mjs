@@ -87,8 +87,7 @@ for(const [id,value,year] of countyRows){
 if(original!==JSON.stringify(values))await verifiedWrite(valuationsKey,values);
 console.log('Verified loan valuation feed');
 
-const pos=src.indexOf('if (url.pathname === "/finance-api/financials"');
-const relevant=src.slice(pos,pos+4200);
-for(const line of relevant.split('\n').filter(l=>/ADEX_KV|\.get\(|\.put\(|financials:|FINANCIALS|KV_KEY/.test(l)))
- console.log('Field',line.replace(/\d{3,}/g,'#').slice(0,145));
-console.log('Handler',src.match(/(?:async )?scheduled\s*\([^)]*\)/)?.[0]);
+for(const m of src.matchAll(/(?:[\w.]+\.(?:get|put)\([^\n]{1,90}|(?:const|let) \w*(?:FINANC|financ)\w* = [^\n]{1,80})/g)){
+ if(/KV\.|financ/i.test(m[0])&&!/\{"/.test(m[0]))console.log('Field',m[0].split(';')[0].replace(/[A-Za-z0-9_-]{24,}/g,'…'));
+}
+console.log('Handler',src.slice(src.indexOf('scheduled(event, env, ctx)'),src.indexOf('scheduled(event, env, ctx)')+135).replace(/\s+/g,' '));
