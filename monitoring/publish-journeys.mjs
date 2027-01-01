@@ -36,3 +36,35 @@ console.log('Verified deployed revision, summary bindings and schedule');
 assert.ok(settings.bindings.some(b=>b.name==='INVESTOR_STORE'));
 
 assert.ok(settings.bindings.some(b=>b.name==='ACQUISITION_STORE'));
+
+const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+const base=root.split('/workers/scripts/')[0]+'/storage/kv/namespaces';
+const ns=(await (await fetch(base+'?per_page=100',{headers})).json()).result.find(n=>n.title==='adex-hoa-monitor-dedicated-v1');
+assert.ok(ns);
+const kv=async (key,method='GET',body,query='')=>{
+ const r=await fetch(base+'/'+ns.id+'/values/'+encodeURIComponent(key)+query,{method,body,headers,redirect:'error'});
+ if(!r.ok){if(r.status===404&&method==='GET')return 'null';throw Error('Storage '+r.status)}
+ return r.text();
+};
+const temp='monitor:setup:loans-v3';
+
+import {randomUUID} from 'node:crypto';
+const id='co-townhouse';
+const baseline='monitor:loan-baseline:v1',key='monitor:milestones:'+id;
+const records=JSON.parse(await kv(baseline)),state=JSON.parse(await kv(key));
+const adjust=p=>{
+ const half=p.semiMonthly||p.biweekly;
+ if(!(half>0&&Math.round(half*200)===Math.round(p.monthly*100)))throw Error('Verify installment');
+ return {...p,semiMonthly:null,biweekly:half,anchor:null};
+};
+records[id]=adjust(records[id]);
+const saved={...state,...adjust({...records[id],...state}),revision:randomUUID()};
+for(const [k,value] of [[baseline,records],[key,saved]]){
+ const payload=JSON.stringify(value);
+ await kv(k,'PUT',payload);
+ for(let i=0;await kv(k)!==payload;i++){
+  if(i===5)throw Error('Readback failed');
+  await new Promise(r=>setTimeout(r,12000));
+ }
+}
+console.log('Verified loan frequency');
