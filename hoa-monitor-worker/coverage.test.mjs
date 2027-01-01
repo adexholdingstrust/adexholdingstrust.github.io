@@ -40,10 +40,21 @@ test('numeric snapshot feeds text and HTML on the 15th',async()=>{
   assert.ok(body.includes('Financial independence'));
   assert.ok(body.includes('Rent $300.00'));
   assert.ok(body.includes('Feb 2030'));
+  assert.ok(body.includes('Full rental payments'));
  }
 });
 test('recurring reserves remain after payoff and can prevent coverage',()=>{
  const s=calc({[id]:{paidOn:date,fee:5,otherMonthly:40}});
  assert.equal(s.net,-200);
  assert.equal(s.first,null);
+});
+
+test('full rental payment reconciles 26 debits with escrow and land tax only once',()=>{
+ const s=calc({[id]:{...loan,monthly:120,biweekly:60,principal:500},land:{...loan,taxIncluded:2}}, {...input,land:{tax:36}});
+ assert.equal(s.escrow,500);
+ assert.equal(s.loans+s.escrow,13000);
+ assert.equal(s.operating-s.escrow,1000);
+ assert.equal(s.land,5300);
+ assert.equal(s.cost,19300);
+ assert.ok(globalThis.adexCoverageLines(s,'USD').some(line=>line.includes('$130.00')&&line.includes('$5.00')));
 });
