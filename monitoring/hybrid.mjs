@@ -47,9 +47,6 @@ for(const row of keys){
  if((await run('SELECT val FROM adex_records WHERE k=?',[key]))[0].val!==val)throw Error('Review simultaneous finance edit');
 }
 console.log('Verified financial records',keys.length);
-const resp=await fetch(base+'/workers/scripts/adex-trust-security',{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
-const entry=(await resp.formData()).get('worker.js'),src=typeof entry==='string'?entry:await entry.text();
 
-const patterns=src.split('\n').filter(l=>/\b(readKVJSON|writeKVJSON|writeEvent|writeFinanceKV)\(/.test(l)).map(l=>l.trim().replace(/['"`]([^'"`]+)['"`]/g,(_,v)=>/^[a-zA-Z0-9:_-]{1,30}$/.test(v)?v:'[text]').replace(/[A-Za-z0-9_-]{22,}/g,'-').slice(0,85));
-console.log('Key names',patterns.join(' '));
-console.log('Policy',src.slice(src.indexOf('async function rateLimit'),src.indexOf('async function rateLimit')+450).replace(/\s+/g,' ').slice(0,380));
+await run("INSERT OR IGNORE INTO adex_records SELECT * FROM adex_backup WHERE (k LIKE 'monitor:milestones:%' OR k LIKE 'monitor:delivery:%' OR k LIKE 'monitor:snapshot:%' OR k LIKE 'monitor:payment-state%' OR k LIKE 'monitor:hoa-progress:%' OR k LIKE 'risk:review:%') AND (expires IS NULL OR expires>unixepoch())");
+await import('./activate.mjs');
