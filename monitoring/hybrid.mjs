@@ -34,8 +34,8 @@ async function stats(fragment){
 const kv=await stats('kvOperationsAdaptiveGroups(limit:50,filter:{date:"'+day+'"}){dimensions{actionType} sum{requests}}');
 const d1=await stats('d1AnalyticsAdaptiveGroups(limit:10,filter:{date:"'+day+'"}){sum{rowsRead rowsWritten}}');
 const used=Object.fromEntries(kv.map(x=>[x.dimensions.actionType,x.sum.requests]));
-if(!d1.length)throw Error('D1 statistics unavailable');
-const report={at:Date.now(),day,kvWrites:used.write??0,kvLists:used.list??0,kvReads:used.read??0,kvDeletes:used.delete??0,d1Writes:d1[0].sum.rowsWritten,d1Reads:d1[0].sum.rowsRead};
+if(!d1.length)console.log('Awaiting new UTC day statistics');
+const report={at:Date.now(),day,kvWrites:used.write??(kv.length?0:null),kvLists:used.list??(kv.length?0:null),kvReads:used.read??(kv.length?0:null),kvDeletes:used.delete??(kv.length?0:null),d1Writes:d1[0]?.sum.rowsWritten??null,d1Reads:d1[0]?.sum.rowsRead??null};
 await run("INSERT OR REPLACE INTO adex_records(k,val,changed) VALUES('system:quota',?,?)",[JSON.stringify(report),report.at]);
 console.log('Private usage snapshot updated');
 
