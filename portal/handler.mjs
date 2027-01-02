@@ -1,3 +1,4 @@
+import {adexHealth} from '../monitoring/health-data.mjs';
 export async function investorPortal(request,env,ctx,admin){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
  const reply=(status,data={})=>Response.json(data,{status,headers});
@@ -24,6 +25,7 @@ export async function investorPortal(request,env,ctx,admin){
  }
  const body=await request.json().catch(()=>null);
  if(!body||typeof body.action!=='string')return reply(400);
+ if(admin&&body.action==='systemHealth')return reply(200,await adexHealth(env.ADEX_DATA));
  if(admin&&['compliance','review'].includes(body.action)){
   const store=env.ACQUISITION_STORE;
   const ids=['notices','housing','rights','claims','privacy','investors','access'];

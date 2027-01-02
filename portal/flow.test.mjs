@@ -29,6 +29,12 @@ test('Two approved accounts, separate reports, signed admin identity and instant
  const risk=new Map();
  env.ACQUISITION_STORE={get:async k=>risk.get(k)||null,put:async(k,v)=>risk.set(k,JSON.parse(v))};
  assert.equal((await call({action:'compliance'},true,'','')).status,403);
+ assert.equal((await call({action:'systemHealth'},true,'','')).status,403);
+ assert.equal((await call({action:'systemHealth'})).status,401);
+ env.ADEX_DATA={prepare:()=>({all:async()=>({results:[{k:'system:quota',val:'{"kvWrites":42}'}]}),first:async()=>({verified_at:1234})})};
+ const system=await (await call({action:'systemHealth'},true)).json();
+ assert.equal(system.quota.kvWrites,42);
+ assert.equal(system.backup,1234);
  assert.equal((await call({action:'review',item:'rights',status:'reviewed'},true)).status,200);
  assert.equal((await (await call({action:'compliance'},true)).json()).reviews.rights.status,'reviewed');
  assert.equal((await call({action:'review',item:'other',status:'open'},true)).status,400);

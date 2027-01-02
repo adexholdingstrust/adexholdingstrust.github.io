@@ -1,12 +1,12 @@
 (()=>{
 const tasks=[
- ['publish-journeys','Storage & visitor checks',36],
+ ['publish-journeys','KV & valuation checks',36],
  ['county-tax-monitor','County tax collection',26],
  ['hoa-auth-check','HOA collection',26],
  ['monitor-email-acceptance','Email acceptance check',168],
  ['verify-monitor-schedule','Monitor schedule',168],
  ['screen-site','Compliance scan execution',216],
- ['hybrid','D1 readiness',168]
+ ['hybrid','D1 saves & backup',6]
 ];
 function describe(runs,now=Date.now()){
  return tasks.map(([file,label,hours])=>{
@@ -35,7 +35,7 @@ function quota(q,now=Date.now()){
 function details(snapshot){
  if(!snapshot)return ['Private health data unavailable.'];
  const fmt=t=>t?new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Los_Angeles'})+' PT':'No record';
- return ['Last verified D1 copy · '+fmt(snapshot.backup),'Last finance write or import · '+fmt(snapshot.finance),'Visitor service · '+fmt(snapshot.journey?.checked)+(snapshot.journey?.failure?' · Check failed':''),'Latest accepted monitoring email · '+fmt(snapshot.email),'Recorded email failures in 24 hours · '+snapshot.failed,...quota(snapshot.quota)];
+ return ['Last verified D1 copy · '+fmt(snapshot.backup)+(!snapshot.backup||Date.now()-snapshot.backup>4*3600000?' · Check failed':''),'Last finance write or import · '+fmt(snapshot.finance),'Visitor service · '+fmt(snapshot.journey?.checked)+(!snapshot.journey?.checked||snapshot.journey.failure||Date.now()-snapshot.journey.checked>75*60000?' · Check failed':''),'Latest accepted monitoring email · '+fmt(snapshot.email),'Recorded email failures in 24 hours · '+snapshot.failed,...quota(snapshot.quota)];
 }
 globalThis.adexSystem={describe,check,quota,details};
 if(typeof document==='undefined')return;

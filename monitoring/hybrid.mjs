@@ -10,12 +10,6 @@ const databases=await cf(path+'?per_page=100');
 let db=databases.find(x=>x.name===name);
 if(!db)throw Error('Expected D1 database missing');
 const query=(sql,params=[])=>cf(path+'/'+db.uuid+'/query',{sql,params});
-await query('CREATE TABLE IF NOT EXISTS migration_state (id TEXT PRIMARY KEY, verified_at INTEGER)');
-
-
-await query('CREATE TABLE IF NOT EXISTS adex_records (k TEXT PRIMARY KEY, val TEXT NOT NULL, meta TEXT, expires INTEGER, changed INTEGER NOT NULL)');
-await query('CREATE INDEX IF NOT EXISTS adex_expiry ON adex_records(expires) WHERE expires IS NOT NULL');
-await query('CREATE TABLE IF NOT EXISTS adex_backup (k TEXT PRIMARY KEY, val TEXT NOT NULL, meta TEXT, expires INTEGER, changed INTEGER NOT NULL)');
 if(db.uuid!=='263bf23c-7736-4951-86c4-236f5f8037da')throw Error('Unexpected database');
 const run=async(sql,args=[])=>{const [r]=await query(sql,args);if(!r.success)throw Error('Database operation failed');return r.results};
 for(const table of ['adex_records','adex_backup'])await run('DELETE FROM '+table+' WHERE expires<=unixepoch()');
@@ -61,4 +55,6 @@ try{
 }finally{await run('DELETE FROM adex_records WHERE k=?',[key])}
 const [{n:finance}]=await run("SELECT count(*) n FROM adex_records WHERE k LIKE 'financials_v1:%'");
 const [{n:fresh}]=await run("SELECT count(*) n FROM adex_records WHERE k LIKE 'monitor:snapshot:%' AND changed>?",[Date.now()-86400000]);
-console.log('Verified dashboard persistence, private health data, finance count and recent snapshots',finance,fresh);
+if(finance<14||fresh<12)throw Error('Incomplete portfolio or stale monitoring. Check the private dashboard.');
+if(!privateHealth.journey?.checked||Date.now()-privateHealth.journey.checked>75*60000||privateHealth.journey.failure)throw Error('Visitor summary heartbeat needs attention');
+console.log('Verified dashboard persistence, current monitoring, visitor heartbeat and private metrics');
